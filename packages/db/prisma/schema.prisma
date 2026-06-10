@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas = ["trigger", "default"]
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum SourceTier {
+  free_firehose
+  primary_source
+  surgical_paid
+
+  @@schema("trigger")
+}
+
+enum SourceTransport {
+  rss
+  rest
+  @@schema("trigger")
+}
+
+// ---------------------------------------------------------------------------
+// sources — registry of ingestion sources
+// ---------------------------------------------------------------------------
+
+model Source {
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String          @unique
+  tier      SourceTier
+  transport SourceTransport
+  enabled   Boolean         @default(true)
+  config    Json            @default("{}")
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  cursor    SourceCursor?
+  rawEvents RawEvent[]
+  articles  Article[]
+
+  @@map("sources")
+  @@schema("trigger")
+}
+
+// ---------------------------------------------------------------------------
+// source_cursors — per-source watermark (last ingested published_at)
+// ---------------------------------------------------------------------------
+
+model SourceCursor {
+  sourceId        String    @id @map("source_id") @db.Uuid
+  lastPublishedAt DateTime? @map("last_published_at") @db.Timestamptz
+  lastRunAt       DateTime? @map("last_run_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@map("source_cursors")
+  @@schema("trigger")
+}
+
+// ---------------------------------------------------------------------------
+// raw_events — append-only landing zone; every fetched item lands here first
+// ---------------------------------------------------------------------------
+
+model RawEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceId  String   @map("source_id") @db.Uuid
+  raw       Json
+  fetchedAt DateTime @default(now()) @map("fetched_at") @db.Timestamptz
+  dedupKey  String   @map("dedup_key")
+  processed Boolean  @default(false)
+
+  source Source @relation(fields: [sourceId], references: [id])
+
+  @@index([dedupKey], map: "raw_events_dedup_key_idx")
+  @@index([processed], map: "raw_events_processed_idx")
+  @@index([sourceId], map: "raw_events_source_id_idx")
+  @@map("raw_events")
+  @@schema("trigger")
+
+}
+
+// ---------------------------------------------------------------------------
+// articles — deduplicated canonical layer
+//
+// Dual-timestamp invariant: publishedAt (source-stamped) is NEVER mutated
+// after insert. ingestedAt records when we received it. Never conflate them.
+// ---------------------------------------------------------------------------
+
+model Article {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storyId      String   @map("story_id") @db.Uuid
+  dedupKey     String   @unique @map("dedup_key")
+  sourceId     String   @map("source_id") @db.Uuid
+  url          String
+  canonicalUrl String   @map("canonical_url")
+  title        String
+  summary      String?
+  publishedAt  DateTime @map("published_at") @db.Timestamptz
+  ingestedAt   DateTime @default(now()) @map("ingested_at") @db.Timestamptz
+  tickers      String[]
+  sentiment    Decimal?
+  firstSeenAt  DateTime @default(now()) @map("first_seen_at") @db.Timestamptz
+
+  source Source @relation(fields: [sourceId], references: [id])
+
+  @@index([storyId], map: "articles_story_id_idx")
+  @@index([publishedAt], map: "articles_published_at_idx")
+  @@index([sourceId], map: "articles_source_id_idx")
+  @@map("articles")
+  @@schema("trigger")
+}
+
+// ---------------------------------------------------------------------------
+// article_clusters — one row per story cluster
+// ---------------------------------------------------------------------------
+
+model ArticleCluster {
+  storyId                 String   @id @map("story_id") @db.Uuid
+  representativeArticleId String   @map("representative_article_id") @db.Uuid
+  memberCount             Int      @default(1) @map("member_count")
+  firstSeenAt             DateTime @default(now()) @map("first_seen_at") @db.Timestamptz
+
+  @@map("article_clusters")
+  @@schema("trigger")
+}
