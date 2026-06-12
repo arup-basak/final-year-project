@@ -388,7 +388,9 @@ export const ModelName = {
   SourceCursor: 'SourceCursor',
   RawEvent: 'RawEvent',
   Article: 'Article',
-  ArticleCluster: 'ArticleCluster'
+  ArticleCluster: 'ArticleCluster',
+  Entity: 'Entity',
+  EntityRelation: 'EntityRelation'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -404,7 +406,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "source" | "sourceCursor" | "rawEvent" | "article" | "articleCluster"
+    modelProps: "source" | "sourceCursor" | "rawEvent" | "article" | "articleCluster" | "entity" | "entityRelation"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -778,6 +780,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Entity: {
+      payload: Prisma.$EntityPayload<ExtArgs>
+      fields: Prisma.EntityFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EntityFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EntityFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>
+        }
+        findFirst: {
+          args: Prisma.EntityFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EntityFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>
+        }
+        findMany: {
+          args: Prisma.EntityFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>[]
+        }
+        create: {
+          args: Prisma.EntityCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>
+        }
+        createMany: {
+          args: Prisma.EntityCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.EntityCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>[]
+        }
+        delete: {
+          args: Prisma.EntityDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>
+        }
+        update: {
+          args: Prisma.EntityUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>
+        }
+        deleteMany: {
+          args: Prisma.EntityDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EntityUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.EntityUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>[]
+        }
+        upsert: {
+          args: Prisma.EntityUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityPayload>
+        }
+        aggregate: {
+          args: Prisma.EntityAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEntity>
+        }
+        groupBy: {
+          args: Prisma.EntityGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EntityGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EntityCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EntityCountAggregateOutputType> | number
+        }
+      }
+    }
+    EntityRelation: {
+      payload: Prisma.$EntityRelationPayload<ExtArgs>
+      fields: Prisma.EntityRelationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.EntityRelationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.EntityRelationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>
+        }
+        findFirst: {
+          args: Prisma.EntityRelationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.EntityRelationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>
+        }
+        findMany: {
+          args: Prisma.EntityRelationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>[]
+        }
+        create: {
+          args: Prisma.EntityRelationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>
+        }
+        createMany: {
+          args: Prisma.EntityRelationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.EntityRelationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>[]
+        }
+        delete: {
+          args: Prisma.EntityRelationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>
+        }
+        update: {
+          args: Prisma.EntityRelationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>
+        }
+        deleteMany: {
+          args: Prisma.EntityRelationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.EntityRelationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.EntityRelationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>[]
+        }
+        upsert: {
+          args: Prisma.EntityRelationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$EntityRelationPayload>
+        }
+        aggregate: {
+          args: Prisma.EntityRelationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateEntityRelation>
+        }
+        groupBy: {
+          args: Prisma.EntityRelationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EntityRelationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.EntityRelationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.EntityRelationCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -879,6 +1029,37 @@ export const ArticleClusterScalarFieldEnum = {
 } as const
 
 export type ArticleClusterScalarFieldEnum = (typeof ArticleClusterScalarFieldEnum)[keyof typeof ArticleClusterScalarFieldEnum]
+
+
+export const EntityScalarFieldEnum = {
+  id: 'id',
+  label: 'label',
+  type: 'type',
+  externalId: 'externalId',
+  aliases: 'aliases',
+  source: 'source',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EntityScalarFieldEnum = (typeof EntityScalarFieldEnum)[keyof typeof EntityScalarFieldEnum]
+
+
+export const EntityRelationScalarFieldEnum = {
+  id: 'id',
+  fromId: 'fromId',
+  toId: 'toId',
+  label: 'label',
+  kind: 'kind',
+  direction: 'direction',
+  weight: 'weight',
+  source: 'source',
+  evidence: 'evidence',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EntityRelationScalarFieldEnum = (typeof EntityRelationScalarFieldEnum)[keyof typeof EntityRelationScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1033,6 +1214,48 @@ export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'EntityType'
+ */
+export type EnumEntityTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EntityType'>
+    
+
+
+/**
+ * Reference to a field of type 'EntityType[]'
+ */
+export type ListEnumEntityTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EntityType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'RelationKind'
+ */
+export type EnumRelationKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RelationKind'>
+    
+
+
+/**
+ * Reference to a field of type 'RelationKind[]'
+ */
+export type ListEnumRelationKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RelationKind[]'>
+    
+
+
+/**
+ * Reference to a field of type 'RelationDirection'
+ */
+export type EnumRelationDirectionFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RelationDirection'>
+    
+
+
+/**
+ * Reference to a field of type 'RelationDirection[]'
+ */
+export type ListEnumRelationDirectionFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RelationDirection[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -1160,6 +1383,8 @@ export type GlobalOmitConfig = {
   rawEvent?: Prisma.RawEventOmit
   article?: Prisma.ArticleOmit
   articleCluster?: Prisma.ArticleClusterOmit
+  entity?: Prisma.EntityOmit
+  entityRelation?: Prisma.EntityRelationOmit
 }
 
 /* Types for Logging */

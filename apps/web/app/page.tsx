@@ -49,7 +49,7 @@ const MACRO_SUMMARY = MACRO_INDICATORS.slice(0, 6);
 
 export default function Overview() {
   return (
-    <div>
+    <div className="h-full overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm border-b border-border px-8 py-4 flex items-center justify-between">
         <div>

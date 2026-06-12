@@ -1,2 +1,2 @@
-// Phase 0 scaffold — Trigger.dev tasks added in Phase 5
-export {};
+export { ingestRss } from "./trigger/ingest";
+export { pollRssSources } from "./trigger/schedules";

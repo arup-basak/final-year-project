@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "@repo/ui/styles";
 import { Sidebar } from "@/components/sidebar";
 import { QueryProvider } from "../provider/query-provider";
+import { TickerDrawerProvider } from "@/contexts/ticker-drawer";
+import { TickerDrawer } from "@/components/ticker-drawer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,10 +32,13 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
         <QueryProvider>
-          <div className="flex h-screen overflow-hidden">
-            <Sidebar />
-            <main className="flex-1 overflow-y-auto">{children}</main>
-          </div>
+          <TickerDrawerProvider>
+            <div className="flex h-screen overflow-hidden">
+              <Sidebar />
+              <main className="flex-1 min-h-0 overflow-hidden">{children}</main>
+            </div>
+            <TickerDrawer />
+          </TickerDrawerProvider>
         </QueryProvider>
       </body>
     </html>

@@ -1,5 +1,8 @@
+"use client";
+
 import { AlertTriangle, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import { MACRO_INDICATORS, PROPAGATION, SECTOR_IMPACT } from "@/lib/mock-data";
+import { TickerBadge } from "@/components/ticker-badge";
 
 const CATEGORY_ORDER = [
   "Monetary Policy",
@@ -25,7 +28,7 @@ export default function MacroPage() {
   }));
 
   return (
-    <div>
+    <div className="h-full overflow-y-auto">
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm border-b border-border px-8 py-4">
         <h1 className="font-bold text-lg text-foreground">Macro Monitor</h1>
         <p className="text-xs text-muted-foreground">
@@ -46,12 +49,11 @@ export default function MacroPage() {
             </p>
             <div className="flex flex-wrap gap-2 mt-3">
               {["ASIANPAINT", "MARUTI", "BAJAJFIN", "TATASTEEL"].map((t) => (
-                <span
-                  key={t}
-                  className="text-xs font-mono border border-warning/30 bg-warning/10 text-warning px-2 py-0.5 rounded"
-                >
-                  {t}
-                </span>
+                <TickerBadge key={t} symbol={t}>
+                  <span className="text-xs font-mono border border-warning/30 bg-warning/10 text-warning px-2 py-0.5 rounded hover:bg-warning/20 transition-colors cursor-pointer">
+                    {t}
+                  </span>
+                </TickerBadge>
               ))}
               <span className="text-xs text-muted-foreground self-center">— at-risk positions</span>
             </div>

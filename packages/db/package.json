@@ -9,12 +9,15 @@
   "scripts": {
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio"
+    "db:migrate": "bun src/migrate.ts dev",
+    "db:deploy": "bun src/migrate.ts deploy",
+    "db:reset": "bun src/migrate.ts reset",
+    "db:studio": "prisma studio",
+    "seed-kg": "bun src/seed-kg.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "^7.8.0",
     "dotenv": "^17.4.2",
     "pg": "^8.21.0",
     "prisma": "^7.8.0"

@@ -129,3 +129,84 @@ model ArticleCluster {
   @@map("article_clusters")
   @@schema("trigger")
 }
+
+// ===========================================================================
+// Knowledge Graph — default (public) schema
+// ===========================================================================
+
+enum EntityType {
+  commodity
+  macro
+  company
+  person
+  sector
+
+  @@schema("default")
+}
+
+enum RelationKind {
+  factual
+  causal
+
+  @@schema("default")
+}
+
+enum RelationDirection {
+  positive
+  negative
+  neutral
+
+  @@schema("default")
+}
+
+// ---------------------------------------------------------------------------
+// entities — nodes in the knowledge graph
+// ---------------------------------------------------------------------------
+
+model Entity {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label      String
+  type       EntityType
+  externalId String?    @unique @map("external_id")
+  aliases    String[]   @default([])
+  source     String     @default("wikidata")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+
+  outgoing EntityRelation[] @relation("from")
+  incoming EntityRelation[] @relation("to")
+
+  @@index([type])
+  @@map("entities")
+  @@schema("default")
+}
+
+// ---------------------------------------------------------------------------
+// entity_relations — edges in the knowledge graph
+// kind=factual: Wikidata-derived structural links
+// kind=causal:  news-derived cause→effect, layered on by the pipeline
+// ---------------------------------------------------------------------------
+
+model EntityRelation {
+  id        String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fromId    String            @map("from_id") @db.Uuid
+  toId      String            @map("to_id") @db.Uuid
+  label     String
+  kind      RelationKind      @default(factual)
+  direction RelationDirection @default(neutral)
+  weight    Decimal           @default(1.0) @db.Decimal(4, 3)
+  source    String            @default("wikidata")
+  evidence  String?
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  from Entity @relation("from", fields: [fromId], references: [id], onDelete: Cascade)
+  to   Entity @relation("to", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId, label, kind])
+  @@index([fromId])
+  @@index([toId])
+  @@index([kind])
+  @@map("entity_relations")
+  @@schema("default")
+}

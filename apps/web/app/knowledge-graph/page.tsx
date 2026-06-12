@@ -1,144 +1,184 @@
-import { GRAPH_NODES, GRAPH_EDGES } from "@/lib/mock-data";
+"use client";
 
-const NODE_COLORS: Record<string, { fill: string; stroke: string; text: string }> = {
+import { useMemo, useState } from "react";
+import { EntityRelationshipGraph, EDGE_COLORS } from "@/components/entity-relationship-graph";
+import { GraphControls, ALL_NODE_TYPES } from "@/components/graph-controls";
+import type { NodeType, EdgeKind } from "@/components/graph-controls";
+import { GraphNodePanel } from "@/components/graph-node-panel";
+import { useGraphData } from "@/hooks/use-graph-data";
+import type { GraphNode } from "@/lib/mock-data";
+
+const NODE_STYLE: Record<string, { fill: string; stroke: string; text: string }> = {
   commodity: { fill: "#78350f", stroke: "#f59e0b", text: "#fbbf24" },
-  macro: { fill: "#1e3a5f", stroke: "#3b82f6", text: "#60a5fa" },
-  company: { fill: "#052e16", stroke: "#22c55e", text: "#4ade80" },
-  person: { fill: "#3b0764", stroke: "#a855f7", text: "#c084fc" },
+  macro:     { fill: "#1e3a5f", stroke: "#3b82f6", text: "#60a5fa" },
+  company:   { fill: "#052e16", stroke: "#22c55e", text: "#4ade80" },
+  person:    { fill: "#3b0764", stroke: "#a855f7", text: "#c084fc" },
+  sector:    { fill: "#0c1a2e", stroke: "#06b6d4", text: "#22d3ee" },
 };
-
-const EDGE_COLORS: Record<string, string> = {
-  positive: "#22c55e",
-  negative: "#ef4444",
-  neutral: "#6b7280",
-};
-
-const NODE_RADIUS = 18;
 
 export default function KnowledgeGraphPage() {
+  const { data, isLoading, isFetching, refetch } = useGraphData();
+
+  const nodes  = data?.nodes  ?? [];
+  const edges  = data?.edges  ?? [];
+  const isLive = data?.isLive ?? false;
+
+  // ── Filter state ──────────────────────────────────────────────────────────
+  const [activeTypes, setActiveTypes] = useState<Set<NodeType>>(new Set(ALL_NODE_TYPES));
+  const [activeKinds, setActiveKinds] = useState<Set<EdgeKind>>(new Set(["factual", "causal"]));
+  const [physicsEnabled, setPhysicsEnabled] = useState(true);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  function handleToggleType(t: NodeType) {
+    setActiveTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(t)) next.delete(t); else next.add(t);
+      return next;
+    });
+    setPhysicsEnabled(true); // re-settle after topology change
+  }
+
+  function handleToggleKind(k: EdgeKind) {
+    setActiveKinds((prev) => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k); else next.add(k);
+      return next;
+    });
+    setPhysicsEnabled(true);
+  }
+
+  // ── Derived values ────────────────────────────────────────────────────────
+  const filteredNodes = useMemo(
+    () => nodes.filter((n) => activeTypes.has(n.type as NodeType)),
+    [nodes, activeTypes]
+  );
+
+  const filteredNodeIds = useMemo(
+    () => new Set(filteredNodes.map((n) => n.id)),
+    [filteredNodes]
+  );
+
+  const filteredEdges = useMemo(
+    () =>
+      edges.filter(
+        (e) =>
+          activeKinds.has(e.kind as EdgeKind) &&
+          filteredNodeIds.has(e.from) &&
+          filteredNodeIds.has(e.to)
+      ),
+    [edges, activeKinds, filteredNodeIds]
+  );
+
+  const selectedNode = useMemo(
+    () => (selectedNodeId ? nodes.find((n) => n.id === selectedNodeId) ?? null : null),
+    [nodes, selectedNodeId]
+  );
+
+  const neighborIds = useMemo(() => {
+    if (!selectedNodeId) return new Set<string>();
+    const ids = new Set<string>();
+    ids.add(selectedNodeId);
+    for (const e of filteredEdges) {
+      if (e.from === selectedNodeId) ids.add(e.to);
+      if (e.to === selectedNodeId)   ids.add(e.from);
+    }
+    return ids;
+  }, [selectedNodeId, filteredEdges]);
+
+  const connectedEdges = useMemo(
+    () =>
+      filteredEdges.filter(
+        (e) => e.from === selectedNodeId || e.to === selectedNodeId
+      ),
+    [filteredEdges, selectedNodeId]
+  );
+
+  const nodeCountByType = useMemo(
+    () =>
+      Object.fromEntries(
+        ALL_NODE_TYPES.map((t) => [t, nodes.filter((n) => n.type === t).length])
+      ),
+    [nodes]
+  );
+
   return (
-    <div>
+    <div className="h-full overflow-y-auto">
+      {/* Sticky header */}
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm border-b border-border px-8 py-4">
-        <h1 className="font-bold text-lg text-foreground">Knowledge Graph</h1>
-        <p className="text-xs text-muted-foreground">
-          Indian Economy directed graph G(V, E) · Weighted causal relationships
-        </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-bold text-lg text-foreground">Knowledge Graph</h1>
+            <p className="text-xs text-muted-foreground">
+              Indian Economy directed graph G(V, E) · Weighted causal relationships
+            </p>
+          </div>
+          <span
+            className={`text-xs px-2 py-1 rounded border font-mono ${
+              isLoading
+                ? "border-border text-muted-foreground"
+                : isLive
+                ? "border-green-800 bg-green-950/50 text-green-400"
+                : "border-yellow-800 bg-yellow-950/50 text-yellow-500"
+            }`}
+          >
+            {isLoading ? "loading…" : isLive ? "live · db" : "mock · seed DB to load real data"}
+          </span>
+        </div>
       </div>
 
       <div className="px-8 py-6 space-y-6">
-        {/* Graph visualization */}
-        <div className="rounded-xl border border-border bg-card/40 p-5">
-          <div className="flex items-center justify-between mb-4">
+        {/* Graph card */}
+        <div className="rounded-xl border border-border bg-card/40 p-5 space-y-4">
+          {/* Controls */}
+          <div className="flex items-center justify-between flex-wrap gap-3">
             <h2 className="font-semibold text-foreground text-sm">Entity Relationship Graph</h2>
-            <div className="flex gap-4">
-              {Object.entries(NODE_COLORS).map(([type, c]) => (
-                <div key={type} className="flex items-center gap-1.5 text-xs text-muted-foreground capitalize">
-                  <span
-                    className="w-3 h-3 rounded-full border"
-                    style={{ background: c.fill, borderColor: c.stroke }}
-                  />
-                  {type}
-                </div>
-              ))}
-            </div>
+            <GraphControls
+              activeTypes={activeTypes}
+              onToggleType={handleToggleType}
+              activeKinds={activeKinds}
+              onToggleKind={handleToggleKind}
+              physicsEnabled={physicsEnabled}
+              onTogglePhysics={() => setPhysicsEnabled((p) => !p)}
+              isFetching={isFetching}
+              onRefresh={() => refetch()}
+              nodeCountByType={nodeCountByType}
+            />
           </div>
 
+          {/* Graph canvas + optional node panel */}
           <div className="rounded-lg border border-border bg-background/50 overflow-hidden">
-            <svg
-              viewBox="0 0 900 480"
-              width="100%"
-              className="block"
-              style={{ minHeight: 320 }}
-            >
-              {/* Edges */}
-              {GRAPH_EDGES.map((edge) => {
-                const from = GRAPH_NODES.find((n) => n.id === edge.from);
-                const to = GRAPH_NODES.find((n) => n.id === edge.to);
-                if (!from || !to) return null;
-                const color = EDGE_COLORS[edge.direction];
-                const dx = to.x - from.x;
-                const dy = to.y - from.y;
-                const len = Math.sqrt(dx * dx + dy * dy);
-                const ux = dx / len;
-                const uy = dy / len;
-                const x1 = from.x + ux * NODE_RADIUS;
-                const y1 = from.y + uy * NODE_RADIUS;
-                const x2 = to.x - ux * (NODE_RADIUS + 6);
-                const y2 = to.y - uy * (NODE_RADIUS + 6);
-                const mx = (x1 + x2) / 2;
-                const my = (y1 + y2) / 2;
-                const strokeW = 1 + edge.weight * 2;
-
-                return (
-                  <g key={`${edge.from}-${edge.to}`}>
-                    <defs>
-                      <marker
-                        id={`arrow-${edge.from}-${edge.to}`}
-                        markerWidth="6"
-                        markerHeight="6"
-                        refX="5"
-                        refY="3"
-                        orient="auto"
-                      >
-                        <path d="M0,0 L0,6 L6,3 z" fill={color} opacity="0.7" />
-                      </marker>
-                    </defs>
-                    <line
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke={color}
-                      strokeWidth={strokeW}
-                      strokeOpacity="0.4"
-                      markerEnd={`url(#arrow-${edge.from}-${edge.to})`}
-                    />
-                    <text
-                      x={mx}
-                      y={my - 4}
-                      textAnchor="middle"
-                      fontSize="8"
-                      fill={color}
-                      opacity="0.6"
-                    >
-                      {edge.weight.toFixed(1)}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Nodes */}
-              {GRAPH_NODES.map((node) => {
-                const c = NODE_COLORS[node.type] ?? NODE_COLORS.company!;
-                return (
-                  <g key={node.id}>
-                    <circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={NODE_RADIUS}
-                      fill={c.fill}
-                      stroke={c.stroke}
-                      strokeWidth="1.5"
-                      opacity="0.9"
-                    />
-                    <text
-                      x={node.x}
-                      y={node.y + NODE_RADIUS + 12}
-                      textAnchor="middle"
-                      fontSize="9"
-                      fill={c.text}
-                      fontFamily="monospace"
-                    >
-                      {node.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+            {isLoading ? (
+              <div className="h-[440px] flex items-center justify-center">
+                <div className="text-xs text-muted-foreground animate-pulse">Loading graph…</div>
+              </div>
+            ) : (
+              <div className="flex gap-0">
+                <div className={selectedNode ? "flex-1 min-w-0" : "w-full"}>
+                  <EntityRelationshipGraph
+                    filteredNodes={filteredNodes}
+                    filteredEdges={filteredEdges}
+                    selectedNodeId={selectedNodeId}
+                    neighborIds={neighborIds}
+                    physicsEnabled={physicsEnabled}
+                    onNodeClick={setSelectedNodeId}
+                    onStabilized={() => setPhysicsEnabled(false)}
+                  />
+                </div>
+                {selectedNode && (
+                  <GraphNodePanel
+                    node={selectedNode}
+                    allNodes={nodes}
+                    connectedEdges={connectedEdges}
+                    onClose={() => setSelectedNodeId(null)}
+                    onNavigateTo={(id) => setSelectedNodeId(id)}
+                  />
+                )}
+              </div>
+            )}
           </div>
 
           {/* Edge legend */}
-          <div className="flex gap-4 mt-3">
+          <div className="flex flex-wrap gap-4">
             {Object.entries(EDGE_COLORS).map(([dir, color]) => (
               <div key={dir} className="flex items-center gap-1.5 text-xs text-muted-foreground capitalize">
                 <div className="w-8 h-px" style={{ background: color, opacity: 0.7 }} />
@@ -149,19 +189,28 @@ export default function KnowledgeGraphPage() {
           </div>
         </div>
 
-        {/* Entity table */}
+        {/* Entity + edge tables */}
         <div className="grid md:grid-cols-2 gap-6">
-          {/* Nodes */}
+          {/* Visible nodes */}
           <div className="rounded-xl border border-border bg-card/40 overflow-hidden">
             <div className="px-5 py-4 border-b border-border">
               <h2 className="font-semibold text-sm text-foreground">Entities (Vertices)</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">{GRAPH_NODES.length} nodes mapped</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {filteredNodes.length} of {nodes.length} nodes visible
+              </p>
             </div>
             <div className="overflow-y-auto max-h-80 divide-y divide-border">
-              {GRAPH_NODES.map((node) => {
-                const c = NODE_COLORS[node.type] ?? NODE_COLORS.company!;
+              {filteredNodes.map((node: GraphNode) => {
+                const c = NODE_STYLE[node.type] ?? NODE_STYLE.company!;
+                const isSelected = node.id === selectedNodeId;
                 return (
-                  <div key={node.id} className="px-5 py-3 flex items-center gap-3">
+                  <button
+                    key={node.id}
+                    onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
+                    className={`w-full px-5 py-3 flex items-center gap-3 hover:bg-muted/10 transition-colors text-left ${
+                      isSelected ? "bg-muted/20" : ""
+                    }`}
+                  >
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ background: c.stroke }}
@@ -173,42 +222,47 @@ export default function KnowledgeGraphPage() {
                     >
                       {node.type}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Edges */}
+          {/* Visible edges */}
           <div className="rounded-xl border border-border bg-card/40 overflow-hidden">
             <div className="px-5 py-4 border-b border-border">
               <h2 className="font-semibold text-sm text-foreground">Relationships (Edges)</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">{GRAPH_EDGES.length} weighted edges</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {filteredEdges.length} of {edges.length} edges visible
+              </p>
             </div>
             <div className="overflow-y-auto max-h-80 divide-y divide-border">
-              {GRAPH_EDGES.map((edge) => {
-                const from = GRAPH_NODES.find((n) => n.id === edge.from);
-                const to = GRAPH_NODES.find((n) => n.id === edge.to);
+              {filteredEdges.map((edge, i) => {
+                const from = nodes.find((n) => n.id === edge.from);
+                const to   = nodes.find((n) => n.id === edge.to);
                 const color = EDGE_COLORS[edge.direction];
                 return (
-                  <div key={`${edge.from}-${edge.to}`} className="px-5 py-3">
+                  <div key={i} className="px-5 py-3">
                     <div className="flex items-center gap-2 text-sm">
-                      <span className="font-medium text-foreground">{from?.label}</span>
+                      <span className="font-medium text-foreground">{from?.label ?? edge.from.slice(0, 8)}</span>
                       <span className="text-muted-foreground">→</span>
-                      <span className="font-medium text-foreground">{to?.label}</span>
-                      <span
-                        className="ml-auto font-mono text-xs"
-                        style={{ color }}
-                      >
-                        {edge.weight.toFixed(1)}
+                      <span className="font-medium text-foreground">{to?.label ?? edge.to.slice(0, 8)}</span>
+                      <span className="ml-auto font-mono text-xs" style={{ color }}>
+                        {edge.weight.toFixed(2)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-xs text-muted-foreground">{edge.label}</span>
                       <span
-                        className="text-xs px-1.5 py-0.5 rounded border ml-auto capitalize"
-                        style={{ borderColor: `${color}40`, color }}
+                        className={`ml-auto text-xs px-1.5 py-0.5 rounded border ${
+                          edge.kind === "causal"
+                            ? "border-amber-800/40 bg-amber-950/40 text-amber-500"
+                            : "border-border/40 text-muted-foreground"
+                        }`}
                       >
+                        {edge.kind}
+                      </span>
+                      <span className="text-xs px-1.5 py-0.5 rounded border capitalize" style={{ borderColor: `${color}40`, color }}>
                         {edge.direction}
                       </span>
                     </div>
@@ -219,22 +273,18 @@ export default function KnowledgeGraphPage() {
           </div>
         </div>
 
-        {/* Graph stats */}
+        {/* Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: "Total Vertices", value: GRAPH_NODES.length },
-            { label: "Total Edges", value: GRAPH_EDGES.length },
-            {
-              label: "Positive Relationships",
-              value: GRAPH_EDGES.filter((e) => e.direction === "positive").length,
-            },
-            {
-              label: "Negative Relationships",
-              value: GRAPH_EDGES.filter((e) => e.direction === "negative").length,
-            },
+            { label: "Total Vertices",          value: nodes.length },
+            { label: "Total Edges",              value: edges.length },
+            { label: "Positive Relationships",   value: edges.filter((e) => e.direction === "positive").length },
+            { label: "Negative Relationships",   value: edges.filter((e) => e.direction === "negative").length },
           ].map((s) => (
             <div key={s.label} className="p-4 rounded-xl border border-border bg-card/40 text-center">
-              <div className="text-2xl font-bold font-mono text-foreground">{s.value}</div>
+              <div className="text-2xl font-bold font-mono text-foreground">
+                {isLoading ? "—" : s.value}
+              </div>
               <div className="text-xs text-muted-foreground mt-1">{s.label}</div>
             </div>
           ))}

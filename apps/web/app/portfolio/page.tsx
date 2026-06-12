@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { PORTFOLIO, type PortfolioStock, type ThesisStatus } from "@/lib/mock-data";
+import { TickerBadge } from "@/components/ticker-badge";
 
 const STATUS_CONFIG: Record<
   ThesisStatus,
@@ -60,7 +61,9 @@ function PortfolioCard({
       >
         {/* Ticker */}
         <div className="w-28 shrink-0">
-          <div className="font-mono font-bold text-foreground">{stock.ticker}</div>
+          <TickerBadge symbol={stock.ticker} className="font-mono font-bold text-foreground hover:text-success hover:underline transition-colors">
+            {stock.ticker}
+          </TickerBadge>
           <div className="text-xs text-muted-foreground">{stock.sector}</div>
         </div>
 
@@ -178,7 +181,7 @@ export default function PortfolioPage() {
   const brokenCount = PORTFOLIO.filter((p) => p.status === "broken").length;
 
   return (
-    <div>
+    <div className="h-full overflow-y-auto">
       <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm border-b border-border px-8 py-4">
         <h1 className="font-bold text-lg text-foreground">Portfolio</h1>
         <p className="text-xs text-muted-foreground">Thesis health · Credibility tracking</p>

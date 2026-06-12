@@ -49,9 +49,9 @@ export type MacroIndicator = {
 export type GraphNode = {
   id: string;
   label: string;
-  type: "commodity" | "macro" | "company" | "person";
-  x: number;
-  y: number;
+  type: "commodity" | "macro" | "company" | "person" | "sector";
+  x?: number;
+  y?: number;
 };
 
 export type GraphEdge = {
@@ -60,6 +60,7 @@ export type GraphEdge = {
   label: string;
   weight: number;
   direction: "positive" | "negative" | "neutral";
+  kind: "factual" | "causal";
 };
 
 export type PropagationChain = {
@@ -67,6 +68,23 @@ export type PropagationChain = {
   trigger: string;
   severity: "high" | "medium" | "low";
   chain: { degree: string; node: string; impact: string }[];
+};
+
+export type ResearchSource = {
+  title: string;
+  uri: string;
+};
+
+export type GlobalMarket = {
+  market: string;
+  direction: "up" | "down" | "neutral";
+  magnitude: string;
+  mechanism: string;
+};
+
+export type IndiaExposure = {
+  level: "high" | "medium" | "low";
+  mechanism: string;
 };
 
 export type ResearchQuery = {
@@ -77,6 +95,11 @@ export type ResearchQuery = {
   summary: string;
   chain: { degree: string; entity: string; impact: string }[];
   affectedTickers: { ticker: string; direction: "up" | "down" | "neutral"; magnitude: string }[];
+  sources: ResearchSource[];
+  relatedQueries: string[];
+  queryType: "domestic" | "international";
+  globalMarkets: GlobalMarket[];
+  indiaExposure?: IndiaExposure;
 };
 
 // ── Signals ────────────────────────────────────────────────────────────────────
@@ -666,19 +689,19 @@ export const GRAPH_NODES: GraphNode[] = [
 ];
 
 export const GRAPH_EDGES: GraphEdge[] = [
-  { from: "crude_oil",     to: "asian_paints",  label: "Input cost",  weight: 0.9, direction: "negative" },
-  { from: "crude_oil",     to: "adani_wilmar",  label: "Input cost",  weight: 0.7, direction: "negative" },
-  { from: "crude_oil",     to: "maruti",        label: "Fuel price",  weight: 0.5, direction: "negative" },
-  { from: "palm_oil",      to: "adani_wilmar",  label: "Primary input", weight: 0.9, direction: "negative" },
-  { from: "palm_oil",      to: "britannia",     label: "COGS driver", weight: 0.8, direction: "negative" },
-  { from: "rbi_rate",      to: "hdfc_bank",     label: "NIM driver",  weight: 1.0, direction: "positive" },
-  { from: "rbi_rate",      to: "axis_bank",     label: "NIM driver",  weight: 0.9, direction: "positive" },
-  { from: "rbi_rate",      to: "bajaj_finance", label: "CoF pressure", weight: 0.8, direction: "negative" },
-  { from: "rbi_rate",      to: "maruti",        label: "EMI effect",  weight: 0.6, direction: "negative" },
-  { from: "china_dumping", to: "tata_steel",    label: "HRC pressure", weight: 0.8, direction: "negative" },
-  { from: "usd_inr",       to: "infy",          label: "Revenue uplift", weight: 0.7, direction: "positive" },
-  { from: "asian_paints",  to: "berger_paints", label: "Correlated",  weight: 0.4, direction: "neutral" },
-  { from: "tata_steel",    to: "maruti",        label: "Supplies to", weight: 0.5, direction: "neutral" },
+  { from: "crude_oil",     to: "asian_paints",  label: "Input cost",     weight: 0.9, direction: "negative", kind: "causal" },
+  { from: "crude_oil",     to: "adani_wilmar",  label: "Input cost",     weight: 0.7, direction: "negative", kind: "causal" },
+  { from: "crude_oil",     to: "maruti",        label: "Fuel price",     weight: 0.5, direction: "negative", kind: "causal" },
+  { from: "palm_oil",      to: "adani_wilmar",  label: "Primary input",  weight: 0.9, direction: "negative", kind: "causal" },
+  { from: "palm_oil",      to: "britannia",     label: "COGS driver",    weight: 0.8, direction: "negative", kind: "causal" },
+  { from: "rbi_rate",      to: "hdfc_bank",     label: "NIM driver",     weight: 1.0, direction: "positive", kind: "causal" },
+  { from: "rbi_rate",      to: "axis_bank",     label: "NIM driver",     weight: 0.9, direction: "positive", kind: "causal" },
+  { from: "rbi_rate",      to: "bajaj_finance", label: "CoF pressure",   weight: 0.8, direction: "negative", kind: "causal" },
+  { from: "rbi_rate",      to: "maruti",        label: "EMI effect",     weight: 0.6, direction: "negative", kind: "causal" },
+  { from: "china_dumping", to: "tata_steel",    label: "HRC pressure",   weight: 0.8, direction: "negative", kind: "causal" },
+  { from: "usd_inr",       to: "infy",          label: "Revenue uplift", weight: 0.7, direction: "positive", kind: "causal" },
+  { from: "asian_paints",  to: "berger_paints", label: "Correlated",     weight: 0.4, direction: "neutral",  kind: "factual" },
+  { from: "tata_steel",    to: "maruti",        label: "Supplies to",    weight: 0.5, direction: "neutral",  kind: "factual" },
 ];
 
 // ── Research Queries ───────────────────────────────────────────────────────────
@@ -704,6 +727,10 @@ export const RESEARCH_QUERIES: ResearchQuery[] = [
       { ticker: "KANSAINER", direction: "down", magnitude: "-5 to -7%" },
       { ticker: "ONGC", direction: "up", magnitude: "+4 to +6%" },
     ],
+    sources: [],
+    relatedQueries: [],
+    queryType: "domestic",
+    globalMarkets: [],
   },
   {
     id: 2,
@@ -725,6 +752,10 @@ export const RESEARCH_QUERIES: ResearchQuery[] = [
       { ticker: "MARUTI", direction: "down", magnitude: "-3 to -5%" },
       { ticker: "LICHSGFIN", direction: "down", magnitude: "-8 to -12%" },
     ],
+    sources: [],
+    relatedQueries: [],
+    queryType: "domestic",
+    globalMarkets: [],
   },
   {
     id: 3,
@@ -745,6 +776,10 @@ export const RESEARCH_QUERIES: ResearchQuery[] = [
       { ticker: "DABUR", direction: "down", magnitude: "-3 to -5%" },
       { ticker: "POLYPLEX", direction: "down", magnitude: "-5 to -8%" },
     ],
+    sources: [],
+    relatedQueries: [],
+    queryType: "domestic",
+    globalMarkets: [],
   },
   {
     id: 4,
@@ -766,6 +801,10 @@ export const RESEARCH_QUERIES: ResearchQuery[] = [
       { ticker: "BPCL", direction: "down", magnitude: "-5 to -8%" },
       { ticker: "INDIGO", direction: "down", magnitude: "-6 to -9%" },
     ],
+    sources: [],
+    relatedQueries: [],
+    queryType: "domestic",
+    globalMarkets: [],
   },
   {
     id: 5,
@@ -786,6 +825,10 @@ export const RESEARCH_QUERIES: ResearchQuery[] = [
       { ticker: "TATAMOTORS", direction: "up", magnitude: "+2 to +3%" },
       { ticker: "APLAPOLLO", direction: "down", magnitude: "-5 to -8%" },
     ],
+    sources: [],
+    relatedQueries: [],
+    queryType: "domestic",
+    globalMarkets: [],
   },
 ];
 

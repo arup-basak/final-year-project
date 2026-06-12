@@ -42,3 +42,13 @@ export type Article = Prisma.ArticleModel
  * 
  */
 export type ArticleCluster = Prisma.ArticleClusterModel
+/**
+ * Model Entity
+ * 
+ */
+export type Entity = Prisma.EntityModel
+/**
+ * Model EntityRelation
+ * 
+ */
+export type EntityRelation = Prisma.EntityRelationModel

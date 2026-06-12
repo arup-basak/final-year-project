@@ -7,7 +7,9 @@
     "UPSTASH_REDIS_REST_TOKEN",
     "FINNHUB_API_KEY",
     "TRIGGER_SECRET_KEY",
-    "TRIGGER_PROJECT_REF"
+    "TRIGGER_PROJECT_REF",
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL"
   ],
   "tasks": {
     "build": {

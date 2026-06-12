@@ -55,7 +55,9 @@ export const ModelName = {
   SourceCursor: 'SourceCursor',
   RawEvent: 'RawEvent',
   Article: 'Article',
-  ArticleCluster: 'ArticleCluster'
+  ArticleCluster: 'ArticleCluster',
+  Entity: 'Entity',
+  EntityRelation: 'EntityRelation'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -136,6 +138,37 @@ export const ArticleClusterScalarFieldEnum = {
 } as const
 
 export type ArticleClusterScalarFieldEnum = (typeof ArticleClusterScalarFieldEnum)[keyof typeof ArticleClusterScalarFieldEnum]
+
+
+export const EntityScalarFieldEnum = {
+  id: 'id',
+  label: 'label',
+  type: 'type',
+  externalId: 'externalId',
+  aliases: 'aliases',
+  source: 'source',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EntityScalarFieldEnum = (typeof EntityScalarFieldEnum)[keyof typeof EntityScalarFieldEnum]
+
+
+export const EntityRelationScalarFieldEnum = {
+  id: 'id',
+  fromId: 'fromId',
+  toId: 'toId',
+  label: 'label',
+  kind: 'kind',
+  direction: 'direction',
+  weight: 'weight',
+  source: 'source',
+  evidence: 'evidence',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EntityRelationScalarFieldEnum = (typeof EntityRelationScalarFieldEnum)[keyof typeof EntityRelationScalarFieldEnum]
 
 
 export const SortOrder = {

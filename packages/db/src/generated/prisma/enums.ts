@@ -24,3 +24,31 @@ export const SourceTransport = {
 } as const
 
 export type SourceTransport = (typeof SourceTransport)[keyof typeof SourceTransport]
+
+
+export const EntityType = {
+  commodity: 'commodity',
+  macro: 'macro',
+  company: 'company',
+  person: 'person',
+  sector: 'sector'
+} as const
+
+export type EntityType = (typeof EntityType)[keyof typeof EntityType]
+
+
+export const RelationKind = {
+  factual: 'factual',
+  causal: 'causal'
+} as const
+
+export type RelationKind = (typeof RelationKind)[keyof typeof RelationKind]
+
+
+export const RelationDirection = {
+  positive: 'positive',
+  negative: 'negative',
+  neutral: 'neutral'
+} as const
+
+export type RelationDirection = (typeof RelationDirection)[keyof typeof RelationDirection]
