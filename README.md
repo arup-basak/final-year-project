@@ -1,14 +1,23 @@
-# Turborepo starter
+# Final Year Project
 
-This Turborepo starter is maintained by the Turborepo core team.
+A Turborepo (bun workspaces) for a financial-market intelligence platform — a
+news ingestion pipeline plus a financial **knowledge graph**.
 
-## Using this example
-
-Run the following command:
+## Getting started
 
 ```sh
-npx create-turbo@latest
+bun install
+bun run setup     # scaffolds env files, pushes the DB schema, seeds the graph
+bun run dev       # web :3000 · docs :3001 · api (watch) · jobs (trigger dev)
 ```
+
+`bun run setup` is idempotent — re-run it any time. It stops and asks you to fill
+in `DATABASE_URL` (and warns about other secrets) if they're missing. See:
+
+- **[docs/SETUP.md](docs/SETUP.md)** — full setup guide, env reference, and scripts.
+- **[docs/KNOWLEDGE_GRAPH.md](docs/KNOWLEDGE_GRAPH.md)** — how the knowledge graph data is sourced and rendered.
+
+Check which secrets are still missing at any time with `bun run check-env`.
 
 ## What's inside?
 

@@ -2,6 +2,8 @@
   "name": "final-year-project",
   "private": true,
   "scripts": {
+    "setup": "bun scripts/setup.ts",
+    "check-env": "bun scripts/check-env.ts",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
@@ -11,6 +13,8 @@
     "db:migrate": "turbo run db:migrate",
     "db:deploy": "turbo run db:deploy",
     "db:push": "turbo run db:push",
+    "db:setup": "turbo run db:generate db:push",
+    "seed": "bun --filter @repo/db seed-kg",
     "postinstall": "turbo run db:generate"
   },
   "devDependencies": {

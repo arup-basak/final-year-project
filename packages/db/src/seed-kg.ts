@@ -75,37 +75,40 @@ type Company = {
   sector: string; ticker: string;
 };
 
+// NOTE: externalId is the *verified* Wikidata QID for each company (resolved via
+// wbsearchentities + P17=India). Causal edges below reference companies by
+// `ticker`, NOT by QID, so a wrong/changed QID can never silently break an edge.
 const COMPANIES: Company[] = [
-  { externalId: "Q849547",  label: "Reliance Industries",         sector: "SECT_ENERGY",  ticker: "RELIANCE",   aliases: ["RIL"] },
-  { externalId: "Q581097",  label: "Tata Consultancy Services",   sector: "SECT_IT",      ticker: "TCS",        aliases: ["TCS"] },
-  { externalId: "Q188212",  label: "Infosys",                     sector: "SECT_IT",      ticker: "INFY" },
-  { externalId: "Q1380001", label: "HDFC Bank",                   sector: "SECT_BANKING", ticker: "HDFCBANK" },
-  { externalId: "Q1193516", label: "ICICI Bank",                  sector: "SECT_BANKING", ticker: "ICICIBANK" },
-  { externalId: "Q627890",  label: "Wipro",                       sector: "SECT_IT",      ticker: "WIPRO" },
-  { externalId: "Q466412",  label: "State Bank of India",         sector: "SECT_BANKING", ticker: "SBIN",       aliases: ["SBI"] },
-  { externalId: "Q4807282", label: "Asian Paints",                sector: "SECT_PAINTS",  ticker: "ASIANPAINT" },
-  { externalId: "Q1553978", label: "Tata Steel",                  sector: "SECT_METAL",   ticker: "TATASTEEL" },
-  { externalId: "Q629688",  label: "Maruti Suzuki",               sector: "SECT_AUTO",    ticker: "MARUTI" },
-  { externalId: "Q930117",  label: "ONGC",                        sector: "SECT_ENERGY",  ticker: "ONGC" },
-  { externalId: "Q4833228", label: "Axis Bank",                   sector: "SECT_BANKING", ticker: "AXISBANK" },
-  { externalId: "Q490912",  label: "HCL Technologies",            sector: "SECT_IT",      ticker: "HCLTECH" },
-  { externalId: "Q1401753", label: "Larsen & Toubro",             sector: "SECT_INFRA",   ticker: "LT",         aliases: ["L&T"] },
-  { externalId: "Q2369965", label: "Sun Pharmaceutical",          sector: "SECT_PHARMA",  ticker: "SUNPHARMA" },
-  { externalId: "Q468535",  label: "Bharti Airtel",               sector: "SECT_TELECOM", ticker: "BHARTIARTL" },
-  { externalId: "Q1392177", label: "Hindustan Unilever",          sector: "SECT_FMCG",    ticker: "HINDUNILVR", aliases: ["HUL"] },
-  { externalId: "Q1665840", label: "ITC Limited",                 sector: "SECT_FMCG",    ticker: "ITC" },
-  { externalId: "Q1090630", label: "Coal India",                  sector: "SECT_METAL",   ticker: "COALINDIA" },
-  { externalId: "Q2072753", label: "NTPC",                        sector: "SECT_ENERGY",  ticker: "NTPC" },
-  { externalId: "Q4178891", label: "UltraTech Cement",            sector: "SECT_INFRA",   ticker: "ULTRACEMCO" },
-  { externalId: "Q5992165", label: "JSW Steel",                   sector: "SECT_METAL",   ticker: "JSWSTEEL" },
-  { externalId: "Q2470037", label: "Tech Mahindra",               sector: "SECT_IT",      ticker: "TECHM" },
-  { externalId: "Q509",     label: "Nestlé India",                sector: "SECT_FMCG",    ticker: "NESTLEIND" },
-  { externalId: "Q4849278", label: "Bajaj Auto",                  sector: "SECT_AUTO",    ticker: "BAJAJ-AUTO" },
-  { externalId: "Q1598484", label: "Hero MotoCorp",               sector: "SECT_AUTO",    ticker: "HEROMOTOCO" },
-  { externalId: "Q16925126",label: "Bajaj Finance",               sector: "SECT_BANKING", ticker: "BAJFINANCE" },
-  { externalId: "Q3994578", label: "Titan Company",               sector: "SECT_FMCG",    ticker: "TITAN" },
-  { externalId: "Q2060978", label: "HPCL",                        sector: "SECT_ENERGY",  ticker: "HINDPETRO",  aliases: ["Hindustan Petroleum"] },
-  { externalId: "Q1064611", label: "BPCL",                        sector: "SECT_ENERGY",  ticker: "BPCL",       aliases: ["Bharat Petroleum"] },
+  { externalId: "Q908931",   label: "Reliance Industries",         sector: "SECT_ENERGY",  ticker: "RELIANCE",   aliases: ["RIL"] },
+  { externalId: "Q13227919", label: "Tata Consultancy Services",   sector: "SECT_IT",      ticker: "TCS",        aliases: ["TCS"] },
+  { externalId: "Q26989",    label: "Infosys",                     sector: "SECT_IT",      ticker: "INFY" },
+  { externalId: "Q631047",   label: "HDFC Bank",                   sector: "SECT_BANKING", ticker: "HDFCBANK" },
+  { externalId: "Q1653258",  label: "ICICI Bank",                  sector: "SECT_BANKING", ticker: "ICICIBANK" },
+  { externalId: "Q1364176",  label: "Wipro",                       sector: "SECT_IT",      ticker: "WIPRO" },
+  { externalId: "Q1340361",  label: "State Bank of India",         sector: "SECT_BANKING", ticker: "SBIN",       aliases: ["SBI"] },
+  { externalId: "Q28171825", label: "Asian Paints",                sector: "SECT_PAINTS",  ticker: "ASIANPAINT" },
+  { externalId: "Q963101",   label: "Tata Steel",                  sector: "SECT_METAL",   ticker: "TATASTEEL" },
+  { externalId: "Q963718",   label: "Maruti Suzuki",               sector: "SECT_AUTO",    ticker: "MARUTI" },
+  { externalId: "Q1430541",  label: "ONGC",                        sector: "SECT_ENERGY",  ticker: "ONGC" },
+  { externalId: "Q2003549",  label: "Axis Bank",                   sector: "SECT_BANKING", ticker: "AXISBANK" },
+  { externalId: "Q5629103",  label: "HCL Technologies",            sector: "SECT_IT",      ticker: "HCLTECH" },
+  { externalId: "Q638231",   label: "Larsen & Toubro",             sector: "SECT_INFRA",   ticker: "LT",         aliases: ["L&T"] },
+  { externalId: "Q3291801",  label: "Sun Pharmaceutical",          sector: "SECT_PHARMA",  ticker: "SUNPHARMA" },
+  { externalId: "Q854867",   label: "Bharti Airtel",               sector: "SECT_TELECOM", ticker: "BHARTIARTL" },
+  { externalId: "Q1619376",  label: "Hindustan Unilever",          sector: "SECT_FMCG",    ticker: "HINDUNILVR", aliases: ["HUL"] },
+  { externalId: "Q1655008",  label: "ITC Limited",                 sector: "SECT_FMCG",    ticker: "ITC" },
+  { externalId: "Q124976",   label: "Coal India",                  sector: "SECT_METAL",   ticker: "COALINDIA" },
+  { externalId: "Q1967805",  label: "NTPC",                        sector: "SECT_ENERGY",  ticker: "NTPC" },
+  { externalId: "Q7880419",  label: "UltraTech Cement",            sector: "SECT_INFRA",   ticker: "ULTRACEMCO" },
+  { externalId: "Q6108978",  label: "JSW Steel",                   sector: "SECT_METAL",   ticker: "JSWSTEEL" },
+  { externalId: "Q1131463",  label: "Tech Mahindra",               sector: "SECT_IT",      ticker: "TECHM" },
+  { externalId: "Q104845552",label: "Nestlé India",                sector: "SECT_FMCG",    ticker: "NESTLEIND" },
+  { externalId: "Q10910065", label: "Bajaj Auto",                  sector: "SECT_AUTO",    ticker: "BAJAJ-AUTO" },
+  { externalId: "Q1613763",  label: "Hero MotoCorp",               sector: "SECT_AUTO",    ticker: "HEROMOTOCO" },
+  { externalId: "Q28173355", label: "Bajaj Finance",               sector: "SECT_BANKING", ticker: "BAJFINANCE" },
+  { externalId: "Q3536932",  label: "Titan Company",               sector: "SECT_FMCG",    ticker: "TITAN" },
+  { externalId: "Q1619375",  label: "HPCL",                        sector: "SECT_ENERGY",  ticker: "HINDPETRO",  aliases: ["Hindustan Petroleum"] },
+  { externalId: "Q854826",   label: "BPCL",                        sector: "SECT_ENERGY",  ticker: "BPCL",       aliases: ["Bharat Petroleum"] },
 ];
 
 // ── Causal edges (economic first-principles) ──────────────────────────────────
@@ -180,26 +183,28 @@ const MACRO_MACRO_EDGES: CausalEdge[] = [
   },
 ];
 
-// Commodity/Macro → Company causal
+// Commodity/Macro → Company causal.
+// `from` references commodities/macros by their externalId; `to` references
+// companies by TICKER (resolved via the company ticker map in main()).
 const MACRO_COMPANY_EDGES: CausalEdge[] = [
-  { from: "Q1175",      to: "Q2060978",  label: "Margin squeeze",      direction: "negative", weight: 0.90, evidence: "HPCL's marketing margins are directly crushed by crude spikes when retail prices are controlled." },
-  { from: "Q1175",      to: "Q1064611",  label: "Margin squeeze",      direction: "negative", weight: 0.90, evidence: "BPCL faces same under-recovery pressure as HPCL on petrol/diesel sales." },
-  { from: "Q1175",      to: "Q4807282",  label: "Input cost",          direction: "negative", weight: 0.80, evidence: "VAM and titanium dioxide (crude derivatives) are key paint raw materials." },
-  { from: "Q1175",      to: "Q849547",   label: "Revenue uplift",      direction: "positive", weight: 0.85, evidence: "Reliance's E&P and refining segments benefit from higher crude prices." },
-  { from: "Q1175",      to: "Q930117",   label: "Revenue uplift",      direction: "positive", weight: 0.85, evidence: "ONGC's netback realisation rises directly with crude prices." },
-  { from: "Q11427",     to: "Q1553978",  label: "HRC realization",     direction: "positive", weight: 0.85, evidence: "Tata Steel's domestic flat-steel prices track global HRC benchmark." },
-  { from: "Q11427",     to: "Q5992165",  label: "HRC realization",     direction: "positive", weight: 0.85, evidence: "JSW Steel is heavily exposed to domestic HRC price cycles." },
-  { from: "Q11427",     to: "Q629688",   label: "Input cost",          direction: "negative", weight: 0.55, evidence: "Steel is the primary raw material for vehicles; cheaper steel lifts margins." },
-  { from: "MACRO_REPO", to: "Q1380001",  label: "NIM expansion",       direction: "positive", weight: 0.90, evidence: "HDFC Bank's floating-rate loans reprice faster than deposits on rate hikes." },
-  { from: "MACRO_REPO", to: "Q1193516",  label: "NIM expansion",       direction: "positive", weight: 0.85, evidence: "ICICI Bank benefits from higher yields in its retail loan book." },
-  { from: "MACRO_REPO", to: "Q466412",   label: "NIM expansion",       direction: "positive", weight: 0.80, evidence: "SBI's MCLR rises with repo; large CASA base limits deposit cost increase." },
-  { from: "MACRO_REPO", to: "Q4833228",  label: "NIM expansion",       direction: "positive", weight: 0.80, evidence: "Axis Bank's NIM expands 10-15bps per 25bps rate hike typically." },
-  { from: "MACRO_REPO", to: "Q16925126", label: "CoF pressure",        direction: "negative", weight: 0.75, evidence: "Bajaj Finance funds itself in wholesale markets; cost of funds rises with rates." },
-  { from: "MACRO_REPO", to: "Q629688",   label: "EMI demand drag",     direction: "negative", weight: 0.60, evidence: "Higher car loan EMIs dampen retail auto demand, especially entry-level." },
-  { from: "MACRO_USDINR", to: "Q188212", label: "Revenue uplift",      direction: "positive", weight: 0.75, evidence: "Infosys earns ~70% revenue in USD; INR depreciation boosts reported earnings." },
-  { from: "MACRO_USDINR", to: "Q581097", label: "Revenue uplift",      direction: "positive", weight: 0.75, evidence: "TCS earns majority of revenue offshore in USD/EUR/GBP." },
-  { from: "MACRO_USDINR", to: "Q490912", label: "Revenue uplift",      direction: "positive", weight: 0.70, evidence: "HCL Tech has ~80% offshore revenue; INR weakness is a tailwind." },
-  { from: "MACRO_USDINR", to: "Q627890", label: "Revenue uplift",      direction: "positive", weight: 0.70, evidence: "Wipro's dollar revenue grows in INR terms on rupee depreciation." },
+  { from: "Q1175",      to: "HINDPETRO",  label: "Margin squeeze",  direction: "negative", weight: 0.90, evidence: "HPCL's marketing margins are directly crushed by crude spikes when retail prices are controlled." },
+  { from: "Q1175",      to: "BPCL",       label: "Margin squeeze",  direction: "negative", weight: 0.90, evidence: "BPCL faces same under-recovery pressure as HPCL on petrol/diesel sales." },
+  { from: "Q1175",      to: "ASIANPAINT", label: "Input cost",      direction: "negative", weight: 0.80, evidence: "VAM and titanium dioxide (crude derivatives) are key paint raw materials." },
+  { from: "Q1175",      to: "RELIANCE",   label: "Revenue uplift",  direction: "positive", weight: 0.85, evidence: "Reliance's E&P and refining segments benefit from higher crude prices." },
+  { from: "Q1175",      to: "ONGC",       label: "Revenue uplift",  direction: "positive", weight: 0.85, evidence: "ONGC's netback realisation rises directly with crude prices." },
+  { from: "Q11427",     to: "TATASTEEL",  label: "HRC realization", direction: "positive", weight: 0.85, evidence: "Tata Steel's domestic flat-steel prices track global HRC benchmark." },
+  { from: "Q11427",     to: "JSWSTEEL",   label: "HRC realization", direction: "positive", weight: 0.85, evidence: "JSW Steel is heavily exposed to domestic HRC price cycles." },
+  { from: "Q11427",     to: "MARUTI",     label: "Input cost",      direction: "negative", weight: 0.55, evidence: "Steel is the primary raw material for vehicles; cheaper steel lifts margins." },
+  { from: "MACRO_REPO", to: "HDFCBANK",   label: "NIM expansion",   direction: "positive", weight: 0.90, evidence: "HDFC Bank's floating-rate loans reprice faster than deposits on rate hikes." },
+  { from: "MACRO_REPO", to: "ICICIBANK",  label: "NIM expansion",   direction: "positive", weight: 0.85, evidence: "ICICI Bank benefits from higher yields in its retail loan book." },
+  { from: "MACRO_REPO", to: "SBIN",       label: "NIM expansion",   direction: "positive", weight: 0.80, evidence: "SBI's MCLR rises with repo; large CASA base limits deposit cost increase." },
+  { from: "MACRO_REPO", to: "AXISBANK",   label: "NIM expansion",   direction: "positive", weight: 0.80, evidence: "Axis Bank's NIM expands 10-15bps per 25bps rate hike typically." },
+  { from: "MACRO_REPO", to: "BAJFINANCE", label: "CoF pressure",    direction: "negative", weight: 0.75, evidence: "Bajaj Finance funds itself in wholesale markets; cost of funds rises with rates." },
+  { from: "MACRO_REPO", to: "MARUTI",     label: "EMI demand drag", direction: "negative", weight: 0.60, evidence: "Higher car loan EMIs dampen retail auto demand, especially entry-level." },
+  { from: "MACRO_USDINR", to: "INFY",     label: "Revenue uplift",  direction: "positive", weight: 0.75, evidence: "Infosys earns ~70% revenue in USD; INR depreciation boosts reported earnings." },
+  { from: "MACRO_USDINR", to: "TCS",      label: "Revenue uplift",  direction: "positive", weight: 0.75, evidence: "TCS earns majority of revenue offshore in USD/EUR/GBP." },
+  { from: "MACRO_USDINR", to: "HCLTECH",  label: "Revenue uplift",  direction: "positive", weight: 0.70, evidence: "HCL Tech has ~80% offshore revenue; INR weakness is a tailwind." },
+  { from: "MACRO_USDINR", to: "WIPRO",    label: "Revenue uplift",  direction: "positive", weight: 0.70, evidence: "Wipro's dollar revenue grows in INR terms on rupee depreciation." },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -240,6 +245,13 @@ async function upsertRelation(
 async function main() {
   console.log("── Seeding knowledge graph ──────────────────────────────");
 
+  // 0. Reset prior seeded rows so re-seeds are deterministic and don't leave
+  //    behind entities keyed on old/incorrect externalIds. Only curated/wikidata
+  //    rows are cleared; any future news-derived edges (source='news') survive.
+  console.log("  [0/6] Clearing previously seeded graph rows…");
+  await prisma.entityRelation.deleteMany({ where: { source: { in: ["curated", "wikidata"] } } });
+  await prisma.entity.deleteMany({ where: { source: { in: ["curated", "wikidata"] } } });
+
   // 1. Commodity entities
   console.log("  [1/6] Commodities…");
   const commodityMap = new Map<string, string>();
@@ -266,14 +278,17 @@ async function main() {
 
   // 4. Company entities
   console.log("  [4/6] Companies (curated top-30)…");
-  const companyMap = new Map<string, string>();
+  const companyMap = new Map<string, string>();       // keyed by Wikidata QID
+  const companyTickerMap = new Map<string, string>(); // keyed by ticker
   for (const c of COMPANIES) {
     const row = await upsertEntity(c.externalId, c.label, "company", [c.ticker, ...(c.aliases ?? [])]);
     companyMap.set(c.externalId, row.id);
+    companyTickerMap.set(c.ticker, row.id);
   }
 
-  // Combined lookup table
-  const allMap = new Map([...commodityMap, ...macroMap, ...sectorMap, ...companyMap]);
+  // Combined lookup table. Commodities/macros/sectors resolve by externalId;
+  // companies resolve by ticker (and QID) so causal edges stay QID-independent.
+  const allMap = new Map([...commodityMap, ...macroMap, ...sectorMap, ...companyMap, ...companyTickerMap]);
 
   // 5. Factual relations: company → sector
   console.log("  [5/6] Factual edges (company → sector)…");
