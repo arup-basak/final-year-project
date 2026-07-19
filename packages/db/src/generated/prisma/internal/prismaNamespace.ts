@@ -390,7 +390,12 @@ export const ModelName = {
   Article: 'Article',
   ArticleCluster: 'ArticleCluster',
   Entity: 'Entity',
-  EntityRelation: 'EntityRelation'
+  EntityRelation: 'EntityRelation',
+  MacroIndicator: 'MacroIndicator',
+  MacroObservation: 'MacroObservation',
+  MacroImpactRule: 'MacroImpactRule',
+  MacroPropagationChain: 'MacroPropagationChain',
+  MacroSignal: 'MacroSignal'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -406,7 +411,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "source" | "sourceCursor" | "rawEvent" | "article" | "articleCluster" | "entity" | "entityRelation"
+    modelProps: "source" | "sourceCursor" | "rawEvent" | "article" | "articleCluster" | "entity" | "entityRelation" | "macroIndicator" | "macroObservation" | "macroImpactRule" | "macroPropagationChain" | "macroSignal"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -928,6 +933,376 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    MacroIndicator: {
+      payload: Prisma.$MacroIndicatorPayload<ExtArgs>
+      fields: Prisma.MacroIndicatorFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MacroIndicatorFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MacroIndicatorFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>
+        }
+        findFirst: {
+          args: Prisma.MacroIndicatorFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MacroIndicatorFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>
+        }
+        findMany: {
+          args: Prisma.MacroIndicatorFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>[]
+        }
+        create: {
+          args: Prisma.MacroIndicatorCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>
+        }
+        createMany: {
+          args: Prisma.MacroIndicatorCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MacroIndicatorCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>[]
+        }
+        delete: {
+          args: Prisma.MacroIndicatorDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>
+        }
+        update: {
+          args: Prisma.MacroIndicatorUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>
+        }
+        deleteMany: {
+          args: Prisma.MacroIndicatorDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MacroIndicatorUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MacroIndicatorUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>[]
+        }
+        upsert: {
+          args: Prisma.MacroIndicatorUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroIndicatorPayload>
+        }
+        aggregate: {
+          args: Prisma.MacroIndicatorAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMacroIndicator>
+        }
+        groupBy: {
+          args: Prisma.MacroIndicatorGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroIndicatorGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MacroIndicatorCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroIndicatorCountAggregateOutputType> | number
+        }
+      }
+    }
+    MacroObservation: {
+      payload: Prisma.$MacroObservationPayload<ExtArgs>
+      fields: Prisma.MacroObservationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MacroObservationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MacroObservationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>
+        }
+        findFirst: {
+          args: Prisma.MacroObservationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MacroObservationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>
+        }
+        findMany: {
+          args: Prisma.MacroObservationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>[]
+        }
+        create: {
+          args: Prisma.MacroObservationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>
+        }
+        createMany: {
+          args: Prisma.MacroObservationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MacroObservationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>[]
+        }
+        delete: {
+          args: Prisma.MacroObservationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>
+        }
+        update: {
+          args: Prisma.MacroObservationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>
+        }
+        deleteMany: {
+          args: Prisma.MacroObservationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MacroObservationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MacroObservationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>[]
+        }
+        upsert: {
+          args: Prisma.MacroObservationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroObservationPayload>
+        }
+        aggregate: {
+          args: Prisma.MacroObservationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMacroObservation>
+        }
+        groupBy: {
+          args: Prisma.MacroObservationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroObservationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MacroObservationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroObservationCountAggregateOutputType> | number
+        }
+      }
+    }
+    MacroImpactRule: {
+      payload: Prisma.$MacroImpactRulePayload<ExtArgs>
+      fields: Prisma.MacroImpactRuleFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MacroImpactRuleFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MacroImpactRuleFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>
+        }
+        findFirst: {
+          args: Prisma.MacroImpactRuleFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MacroImpactRuleFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>
+        }
+        findMany: {
+          args: Prisma.MacroImpactRuleFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>[]
+        }
+        create: {
+          args: Prisma.MacroImpactRuleCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>
+        }
+        createMany: {
+          args: Prisma.MacroImpactRuleCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MacroImpactRuleCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>[]
+        }
+        delete: {
+          args: Prisma.MacroImpactRuleDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>
+        }
+        update: {
+          args: Prisma.MacroImpactRuleUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>
+        }
+        deleteMany: {
+          args: Prisma.MacroImpactRuleDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MacroImpactRuleUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MacroImpactRuleUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>[]
+        }
+        upsert: {
+          args: Prisma.MacroImpactRuleUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroImpactRulePayload>
+        }
+        aggregate: {
+          args: Prisma.MacroImpactRuleAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMacroImpactRule>
+        }
+        groupBy: {
+          args: Prisma.MacroImpactRuleGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroImpactRuleGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MacroImpactRuleCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroImpactRuleCountAggregateOutputType> | number
+        }
+      }
+    }
+    MacroPropagationChain: {
+      payload: Prisma.$MacroPropagationChainPayload<ExtArgs>
+      fields: Prisma.MacroPropagationChainFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MacroPropagationChainFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MacroPropagationChainFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>
+        }
+        findFirst: {
+          args: Prisma.MacroPropagationChainFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MacroPropagationChainFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>
+        }
+        findMany: {
+          args: Prisma.MacroPropagationChainFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>[]
+        }
+        create: {
+          args: Prisma.MacroPropagationChainCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>
+        }
+        createMany: {
+          args: Prisma.MacroPropagationChainCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MacroPropagationChainCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>[]
+        }
+        delete: {
+          args: Prisma.MacroPropagationChainDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>
+        }
+        update: {
+          args: Prisma.MacroPropagationChainUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>
+        }
+        deleteMany: {
+          args: Prisma.MacroPropagationChainDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MacroPropagationChainUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MacroPropagationChainUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>[]
+        }
+        upsert: {
+          args: Prisma.MacroPropagationChainUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroPropagationChainPayload>
+        }
+        aggregate: {
+          args: Prisma.MacroPropagationChainAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMacroPropagationChain>
+        }
+        groupBy: {
+          args: Prisma.MacroPropagationChainGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroPropagationChainGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MacroPropagationChainCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroPropagationChainCountAggregateOutputType> | number
+        }
+      }
+    }
+    MacroSignal: {
+      payload: Prisma.$MacroSignalPayload<ExtArgs>
+      fields: Prisma.MacroSignalFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MacroSignalFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MacroSignalFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>
+        }
+        findFirst: {
+          args: Prisma.MacroSignalFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MacroSignalFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>
+        }
+        findMany: {
+          args: Prisma.MacroSignalFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>[]
+        }
+        create: {
+          args: Prisma.MacroSignalCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>
+        }
+        createMany: {
+          args: Prisma.MacroSignalCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MacroSignalCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>[]
+        }
+        delete: {
+          args: Prisma.MacroSignalDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>
+        }
+        update: {
+          args: Prisma.MacroSignalUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>
+        }
+        deleteMany: {
+          args: Prisma.MacroSignalDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MacroSignalUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MacroSignalUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>[]
+        }
+        upsert: {
+          args: Prisma.MacroSignalUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MacroSignalPayload>
+        }
+        aggregate: {
+          args: Prisma.MacroSignalAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMacroSignal>
+        }
+        groupBy: {
+          args: Prisma.MacroSignalGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroSignalGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MacroSignalCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MacroSignalCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1060,6 +1435,76 @@ export const EntityRelationScalarFieldEnum = {
 } as const
 
 export type EntityRelationScalarFieldEnum = (typeof EntityRelationScalarFieldEnum)[keyof typeof EntityRelationScalarFieldEnum]
+
+
+export const MacroIndicatorScalarFieldEnum = {
+  id: 'id',
+  label: 'label',
+  category: 'category',
+  unit: 'unit',
+  source: 'source',
+  displayOrder: 'displayOrder',
+  impactNote: 'impactNote',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroIndicatorScalarFieldEnum = (typeof MacroIndicatorScalarFieldEnum)[keyof typeof MacroIndicatorScalarFieldEnum]
+
+
+export const MacroObservationScalarFieldEnum = {
+  id: 'id',
+  indicatorId: 'indicatorId',
+  numericValue: 'numericValue',
+  displayValue: 'displayValue',
+  delta: 'delta',
+  deltaSign: 'deltaSign',
+  observedAt: 'observedAt',
+  sourceUrl: 'sourceUrl',
+  createdAt: 'createdAt'
+} as const
+
+export type MacroObservationScalarFieldEnum = (typeof MacroObservationScalarFieldEnum)[keyof typeof MacroObservationScalarFieldEnum]
+
+
+export const MacroImpactRuleScalarFieldEnum = {
+  id: 'id',
+  factor: 'factor',
+  sector: 'sector',
+  impact: 'impact',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroImpactRuleScalarFieldEnum = (typeof MacroImpactRuleScalarFieldEnum)[keyof typeof MacroImpactRuleScalarFieldEnum]
+
+
+export const MacroPropagationChainScalarFieldEnum = {
+  id: 'id',
+  trigger: 'trigger',
+  severity: 'severity',
+  steps: 'steps',
+  active: 'active',
+  sortOrder: 'sortOrder',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroPropagationChainScalarFieldEnum = (typeof MacroPropagationChainScalarFieldEnum)[keyof typeof MacroPropagationChainScalarFieldEnum]
+
+
+export const MacroSignalScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  severity: 'severity',
+  summary: 'summary',
+  tickers: 'tickers',
+  active: 'active',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroSignalScalarFieldEnum = (typeof MacroSignalScalarFieldEnum)[keyof typeof MacroSignalScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1385,6 +1830,11 @@ export type GlobalOmitConfig = {
   articleCluster?: Prisma.ArticleClusterOmit
   entity?: Prisma.EntityOmit
   entityRelation?: Prisma.EntityRelationOmit
+  macroIndicator?: Prisma.MacroIndicatorOmit
+  macroObservation?: Prisma.MacroObservationOmit
+  macroImpactRule?: Prisma.MacroImpactRuleOmit
+  macroPropagationChain?: Prisma.MacroPropagationChainOmit
+  macroSignal?: Prisma.MacroSignalOmit
 }
 
 /* Types for Logging */

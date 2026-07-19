@@ -57,7 +57,12 @@ export const ModelName = {
   Article: 'Article',
   ArticleCluster: 'ArticleCluster',
   Entity: 'Entity',
-  EntityRelation: 'EntityRelation'
+  EntityRelation: 'EntityRelation',
+  MacroIndicator: 'MacroIndicator',
+  MacroObservation: 'MacroObservation',
+  MacroImpactRule: 'MacroImpactRule',
+  MacroPropagationChain: 'MacroPropagationChain',
+  MacroSignal: 'MacroSignal'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -169,6 +174,76 @@ export const EntityRelationScalarFieldEnum = {
 } as const
 
 export type EntityRelationScalarFieldEnum = (typeof EntityRelationScalarFieldEnum)[keyof typeof EntityRelationScalarFieldEnum]
+
+
+export const MacroIndicatorScalarFieldEnum = {
+  id: 'id',
+  label: 'label',
+  category: 'category',
+  unit: 'unit',
+  source: 'source',
+  displayOrder: 'displayOrder',
+  impactNote: 'impactNote',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroIndicatorScalarFieldEnum = (typeof MacroIndicatorScalarFieldEnum)[keyof typeof MacroIndicatorScalarFieldEnum]
+
+
+export const MacroObservationScalarFieldEnum = {
+  id: 'id',
+  indicatorId: 'indicatorId',
+  numericValue: 'numericValue',
+  displayValue: 'displayValue',
+  delta: 'delta',
+  deltaSign: 'deltaSign',
+  observedAt: 'observedAt',
+  sourceUrl: 'sourceUrl',
+  createdAt: 'createdAt'
+} as const
+
+export type MacroObservationScalarFieldEnum = (typeof MacroObservationScalarFieldEnum)[keyof typeof MacroObservationScalarFieldEnum]
+
+
+export const MacroImpactRuleScalarFieldEnum = {
+  id: 'id',
+  factor: 'factor',
+  sector: 'sector',
+  impact: 'impact',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroImpactRuleScalarFieldEnum = (typeof MacroImpactRuleScalarFieldEnum)[keyof typeof MacroImpactRuleScalarFieldEnum]
+
+
+export const MacroPropagationChainScalarFieldEnum = {
+  id: 'id',
+  trigger: 'trigger',
+  severity: 'severity',
+  steps: 'steps',
+  active: 'active',
+  sortOrder: 'sortOrder',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroPropagationChainScalarFieldEnum = (typeof MacroPropagationChainScalarFieldEnum)[keyof typeof MacroPropagationChainScalarFieldEnum]
+
+
+export const MacroSignalScalarFieldEnum = {
+  id: 'id',
+  title: 'title',
+  severity: 'severity',
+  summary: 'summary',
+  tickers: 'tickers',
+  active: 'active',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MacroSignalScalarFieldEnum = (typeof MacroSignalScalarFieldEnum)[keyof typeof MacroSignalScalarFieldEnum]
 
 
 export const SortOrder = {

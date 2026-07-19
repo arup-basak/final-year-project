@@ -10,7 +10,7 @@
  *   4. install dependencies
  *   5. generate the Prisma client
  *   6. push the schema to the database
- *   7. seed the knowledge graph
+ *   7. seed the knowledge graph and macro monitor
  *
  * Idempotent and safe to re-run. Mirrors the execSync style of
  * packages/db/src/migrate.ts.
@@ -23,7 +23,14 @@
  */
 
 import { execSync } from "node:child_process";
-import { ROOT, fromRoot, scaffold, validate, hasCriticalKey, CRITICAL_KEY } from "./_env.ts";
+import {
+  ROOT,
+  fromRoot,
+  scaffold,
+  validate,
+  hasCriticalKey,
+  CRITICAL_KEY,
+} from "./_env.ts";
 
 const C = {
   reset: "\x1b[0m",
@@ -85,10 +92,14 @@ function step1Prerequisites(): void {
       .toString()
       .trim();
   } catch {
-    fail("`bun` is not installed or not on PATH. Install it from https://bun.sh");
+    fail(
+      "`bun` is not installed or not on PATH. Install it from https://bun.sh",
+    );
   }
   if (cmpVersion(version, EXPECTED_BUN) < 0) {
-    warn(`bun ${version} is older than the pinned ${EXPECTED_BUN}; consider \`bun upgrade\`.`);
+    warn(
+      `bun ${version} is older than the pinned ${EXPECTED_BUN}; consider \`bun upgrade\`.`,
+    );
   } else {
     ok(`bun ${version}`);
   }
@@ -99,8 +110,14 @@ function step2ScaffoldEnv(): void {
   banner("Scaffold env files");
   for (const r of scaffold(DRY_RUN)) {
     if (r.status === "created") ok(`created ${r.file} from template`);
-    else if (r.status === "would-create") console.log(`  ${C.dim}· ${r.file} would be created from template${C.reset}`);
-    else if (r.status === "exists") console.log(`  ${C.dim}· ${r.file} already present (left untouched)${C.reset}`);
+    else if (r.status === "would-create")
+      console.log(
+        `  ${C.dim}· ${r.file} would be created from template${C.reset}`,
+      );
+    else if (r.status === "exists")
+      console.log(
+        `  ${C.dim}· ${r.file} already present (left untouched)${C.reset}`,
+      );
     else warn(`${r.file}: no template to copy from (skipped)`);
   }
 }
@@ -112,14 +129,16 @@ function step3ValidateEnv(): void {
 
   for (const r of results) {
     for (const k of r.missingRequired) {
-      warn(`${r.file}: ${k.key} is empty ${C.dim}[${k.scope}] ${k.note}${C.reset}`);
+      warn(
+        `${r.file}: ${k.key} is empty ${C.dim}[${k.scope}] ${k.note}${C.reset}`,
+      );
     }
   }
 
   if (!hasCriticalKey()) {
     fail(
       `${CRITICAL_KEY} is not set in .env — the database steps can't run.\n` +
-        `  Fill it in (Neon pooled connection string), then re-run \`bun run setup\`.`
+        `  Fill it in (Neon pooled connection string), then re-run \`bun run setup\`.`,
     );
   }
 
@@ -128,7 +147,7 @@ function step3ValidateEnv(): void {
   } else {
     warn(
       `${missingRequired.length} required key(s) still empty — setup will continue, ` +
-        `but the affected app(s) won't fully work until you fill them in.`
+        `but the affected app(s) won't fully work until you fill them in.`,
     );
   }
 }
@@ -156,7 +175,7 @@ function step6PushSchema(): void {
 }
 
 function step7Seed(): void {
-  banner("Seed knowledge graph");
+  banner("Seed knowledge graph and macro monitor");
   if (SKIP_SEED) {
     console.log(`  ${C.dim}· skipped (--skip-seed)${C.reset}`);
     return;
@@ -166,29 +185,51 @@ function step7Seed(): void {
     run("bun src/seed-kg.ts", "packages/db");
     ok("knowledge graph seeded");
   } catch {
-    warn("seed did not finish cleanly (e.g. transient Wikidata/network issue).");
+    warn(
+      "seed did not finish cleanly (e.g. transient Wikidata/network issue).",
+    );
     warn("Re-run it any time with `bun run seed`.");
+  }
+  try {
+    run("bun src/seed-macro.ts", "packages/db");
+    ok("macro monitor seeded");
+  } catch {
+    warn("macro monitor seed did not finish cleanly.");
+    warn("Re-run it any time with `bun run seed:macro`.");
   }
 }
 
 function done(): void {
   console.log(`\n${C.green}${C.bold}Setup complete.${C.reset}`);
   console.log(`\n${C.bold}Next steps${C.reset}`);
-  console.log(`  ${C.cyan}bun run dev${C.reset}        ${C.dim}# web :3000, docs :3001, api (watch), jobs (trigger dev)${C.reset}`);
-  console.log(`  ${C.cyan}bun run check-env${C.reset}  ${C.dim}# re-check which secrets are still missing${C.reset}`);
-  console.log(`  ${C.cyan}bun run seed${C.reset}       ${C.dim}# re-seed the knowledge graph${C.reset}`);
-  console.log(`  ${C.dim}cd packages/db && bun run db:studio   # browse the database${C.reset}`);
+  console.log(
+    `  ${C.cyan}bun run dev${C.reset}        ${C.dim}# web :3000, docs :3001, api :3002 (watch), jobs :3003 (watch)${C.reset}`,
+  );
+  console.log(
+    `  ${C.cyan}bun run check-env${C.reset}  ${C.dim}# re-check which secrets are still missing${C.reset}`,
+  );
+  console.log(
+    `  ${C.cyan}bun run seed${C.reset}       ${C.dim}# re-seed the knowledge graph${C.reset}`,
+  );
+  console.log(
+    `  ${C.dim}cd packages/db && bun run db:studio   # browse the database${C.reset}`,
+  );
   console.log("");
 }
 
 function main(): void {
   console.log(`${C.bold}${C.cyan}Final-year-project — setup${C.reset}`);
-  if (DRY_RUN) console.log(`  ${C.dim}(dry run — checks only, nothing will be installed, pushed, or seeded)${C.reset}`);
+  if (DRY_RUN)
+    console.log(
+      `  ${C.dim}(dry run — checks only, nothing will be installed, pushed, or seeded)${C.reset}`,
+    );
   step1Prerequisites();
   step2ScaffoldEnv();
   step3ValidateEnv();
   if (DRY_RUN) {
-    console.log(`\n${C.green}${C.bold}Dry run complete.${C.reset} Re-run without ${C.cyan}--dry-run${C.reset} to install, push the schema, and seed.\n`);
+    console.log(
+      `\n${C.green}${C.bold}Dry run complete.${C.reset} Re-run without ${C.cyan}--dry-run${C.reset} to install, push the schema, and seed.\n`,
+    );
     return;
   }
   step4Install();

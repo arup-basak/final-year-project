@@ -3,13 +3,13 @@
   "ui": "tui",
   "globalEnv": [
     "DATABASE_URL",
-    "UPSTASH_REDIS_REST_URL",
-    "UPSTASH_REDIS_REST_TOKEN",
+    "REDIS_URL",
     "FINNHUB_API_KEY",
-    "TRIGGER_SECRET_KEY",
-    "TRIGGER_PROJECT_REF",
+    "PORT",
     "GEMINI_API_KEY",
-    "GEMINI_MODEL"
+    "GEMINI_MODEL",
+    "ZERODHA_API_KEY",
+    "ZERODHA_API_SECRET"
   ],
   "tasks": {
     "build": {

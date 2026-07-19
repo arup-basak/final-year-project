@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas = ["trigger", "default"]
+  schemas  = ["trigger", "default"]
 }
 
 // ---------------------------------------------------------------------------
@@ -23,6 +23,7 @@ enum SourceTier {
 enum SourceTransport {
   rss
   rest
+
   @@schema("trigger")
 }
 
@@ -82,7 +83,6 @@ model RawEvent {
   @@index([sourceId], map: "raw_events_source_id_idx")
   @@map("raw_events")
   @@schema("trigger")
-
 }
 
 // ---------------------------------------------------------------------------
@@ -208,5 +208,89 @@ model EntityRelation {
   @@index([toId])
   @@index([kind])
   @@map("entity_relations")
+  @@schema("default")
+}
+
+// ===========================================================================
+// Macro Monitor — curated macro state, impact rules, and active signals
+// ===========================================================================
+
+model MacroIndicator {
+  id           String   @id
+  label        String
+  category     String
+  unit         String?
+  source       String
+  displayOrder Int      @default(0) @map("display_order")
+  impactNote   String   @map("impact_note")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  observations MacroObservation[]
+
+  @@index([category, displayOrder], map: "macro_indicators_category_order_idx")
+  @@map("macro_indicators")
+  @@schema("default")
+}
+
+model MacroObservation {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  indicatorId  String   @map("indicator_id")
+  numericValue Decimal? @map("numeric_value") @db.Decimal(12, 4)
+  displayValue String   @map("display_value")
+  delta        String
+  deltaSign    Int      @map("delta_sign")
+  observedAt   DateTime @default(now()) @map("observed_at") @db.Timestamptz
+  sourceUrl    String?  @map("source_url")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  indicator MacroIndicator @relation(fields: [indicatorId], references: [id], onDelete: Cascade)
+
+  @@index([indicatorId, observedAt], map: "macro_observations_indicator_observed_idx")
+  @@map("macro_observations")
+  @@schema("default")
+}
+
+model MacroImpactRule {
+  id        String   @id
+  factor    String
+  sector    String
+  impact    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([factor, sector], map: "macro_impact_rules_factor_sector_key")
+  @@index([factor], map: "macro_impact_rules_factor_idx")
+  @@map("macro_impact_rules")
+  @@schema("default")
+}
+
+model MacroPropagationChain {
+  id        String   @id
+  trigger   String
+  severity  String
+  steps     Json
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([active, sortOrder], map: "macro_propagation_chains_active_order_idx")
+  @@map("macro_propagation_chains")
+  @@schema("default")
+}
+
+model MacroSignal {
+  id        String   @id
+  title     String
+  severity  String
+  summary   String
+  tickers   String[] @default([])
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([active, severity], map: "macro_signals_active_severity_idx")
+  @@map("macro_signals")
   @@schema("default")
 }

@@ -1,7 +1,6 @@
 import {
   Activity,
   AlertTriangle,
-  Bell,
   Brain,
   Shield,
   TrendingDown,
@@ -68,10 +67,6 @@ export default function Overview() {
           <div className="text-xs font-mono text-muted-foreground bg-muted/50 border border-border px-3 py-1.5 rounded-lg">
             Last refresh: 11:34 AM
           </div>
-          <button className="relative p-2 rounded-lg border border-border bg-card/50 hover:bg-accent transition-colors">
-            <Bell className="w-4 h-4 text-muted-foreground" />
-            <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-destructive rounded-full" />
-          </button>
         </div>
       </div>
 

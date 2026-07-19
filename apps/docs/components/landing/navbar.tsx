@@ -1,14 +1,34 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Moon, Sun, Menu, X } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useRouter } from "next/navigation";
+import { useHotkeys } from "react-hotkeys-hook";
 
 export function Navbar() {
   const { theme, setTheme } = useTheme();
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Navigate to the access request page, closing the mobile menu if it's open.
+  const handleRequestAccess = useCallback(() => {
+    setIsMobileMenuOpen(false);
+    router.push("/docs");
+  }, [router]);
+
+  // Keyboard shortcut: press "ctrl+k" (or "cmd+k" on macOS) to trigger the redirect.
+  useHotkeys(
+    "mod+k",
+    (event) => {
+      event.preventDefault();
+      handleRequestAccess();
+    },
+    { enableOnFormTags: true },
+    [handleRequestAccess],
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -82,7 +102,10 @@ export function Navbar() {
             )}
           </button>
 
-          <button className="px-5 py-2 rounded-full bg-foreground text-background font-medium text-sm hover:opacity-90 transition-opacity">
+          <button
+            onClick={handleRequestAccess}
+            className="px-5 py-2 rounded-full bg-foreground text-background font-medium text-sm hover:opacity-90 transition-opacity"
+          >
             Request Access
           </button>
         </div>
@@ -128,7 +151,10 @@ export function Navbar() {
             Docs
           </a>
           <hr className="border-border" />
-          <button className="w-full py-3 rounded-lg bg-foreground text-background font-medium">
+          <button
+            onClick={handleRequestAccess}
+            className="w-full py-3 rounded-lg bg-foreground text-background font-medium"
+          >
             Request Access
           </button>
         </div>

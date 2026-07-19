@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bunx eslint *)",
+      "Bash(psql \"postgresql://myuser@localhost:5432/fyp\" -c \"\\\\dt trigger.*\")"
+    ]
+  }
+}

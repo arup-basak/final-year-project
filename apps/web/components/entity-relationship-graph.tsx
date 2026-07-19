@@ -71,7 +71,7 @@ export function EntityRelationshipGraph({
   physicsEnabled,
   onNodeClick,
   onStabilized,
-  height = 440,
+  height,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -203,8 +203,8 @@ export function EntityRelationshipGraph({
   return (
     <div
       ref={containerRef}
-      className="w-full [&_canvas]:!bg-transparent"
-      style={{ height }}
+      className={`w-full [&_canvas]:!bg-transparent ${height === undefined ? "h-full" : ""}`}
+      style={height !== undefined ? { height } : undefined}
     />
   );
 }

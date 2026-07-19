@@ -1,2 +1,2 @@
-export { ingestRss } from "./trigger/ingest";
-export { pollRssSources } from "./trigger/schedules";
+export { ingestRss } from "./jobs/ingest-rss.js";
+export { pollRssSources } from "./jobs/poll-rss-sources.js";

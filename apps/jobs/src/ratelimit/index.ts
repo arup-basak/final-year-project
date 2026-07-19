@@ -1,2 +1,2 @@
-// Phase 4: Upstash token-bucket wrapper — acquire(sourceKey), waitForToken
+// Phase 4: Redis token-bucket wrapper — acquire(sourceKey), waitForToken
 export {};

@@ -56,14 +56,11 @@ export const ENV_FILES: EnvFileSpec[] = [
     file: ".env",
     example: ".env.example",
     keys: [
-      { key: "DATABASE_URL", scope: "core", required: true, note: "Neon Postgres pooled connection — schema push & seed need this" },
-      { key: "UPSTASH_REDIS_REST_URL", scope: "jobs", required: true, note: "Upstash Redis REST URL (rate limiting in jobs)" },
-      { key: "UPSTASH_REDIS_REST_TOKEN", scope: "jobs", required: true, note: "Upstash Redis REST token" },
+      { key: "DATABASE_URL", scope: "core", required: true, note: "Postgres connection — defaults to local Docker Compose instance; schema push & seed need this" },
+      { key: "REDIS_URL", scope: "jobs", required: true, note: "Redis connection URL (rate limiting in jobs) — run locally via `docker compose up -d`" },
       { key: "FINNHUB_API_KEY", scope: "web", required: true, note: "Finnhub market data (web)" },
       { key: "GEMINI_API_KEY", scope: "api", required: true, note: "Google Gemini key (api)" },
       { key: "GEMINI_MODEL", scope: "api", required: false, note: "Optional model override; defaults to gemini-3.1-flash" },
-      { key: "TRIGGER_SECRET_KEY", scope: "jobs", required: true, note: "Trigger.dev secret key (jobs)" },
-      { key: "TRIGGER_PROJECT_REF", scope: "jobs", required: true, note: "Trigger.dev project ref (jobs)" },
     ],
   },
   {
@@ -78,8 +75,7 @@ export const ENV_FILES: EnvFileSpec[] = [
     file: "apps/jobs/.env",
     example: "apps/jobs/.env.example",
     keys: [
-      { key: "TRIGGER_SECRET_KEY", scope: "jobs", required: true, note: "Trigger.dev secret key (jobs)" },
-      { key: "TRIGGER_PROJECT_REF", scope: "jobs", required: true, note: "Trigger.dev project ref (jobs)" },
+      { key: "PORT", scope: "jobs", required: false, note: "Fastify server port; defaults to 3003" },
     ],
   },
 ];

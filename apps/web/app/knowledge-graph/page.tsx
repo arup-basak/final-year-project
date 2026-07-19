@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { EntityRelationshipGraph, EDGE_COLORS } from "@/components/entity-relationship-graph";
 import { GraphControls, ALL_NODE_TYPES } from "@/components/graph-controls";
 import type { NodeType, EdgeKind } from "@/components/graph-controls";
@@ -28,6 +29,26 @@ export default function KnowledgeGraphPage() {
   const [activeKinds, setActiveKinds] = useState<Set<EdgeKind>>(new Set(["factual", "causal"]));
   const [physicsEnabled, setPhysicsEnabled] = useState(true);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  // ── Fullscreen ────────────────────────────────────────────────────────────
+  const graphCardRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    function handleFullscreenChange() {
+      setIsFullscreen(document.fullscreenElement === graphCardRef.current);
+    }
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else {
+      graphCardRef.current?.requestFullscreen();
+    }
+  }
 
   function handleToggleType(t: NodeType) {
     setActiveTypes((prev) => {
@@ -128,32 +149,50 @@ export default function KnowledgeGraphPage() {
 
       <div className="px-8 py-6 space-y-6">
         {/* Graph card */}
-        <div className="rounded-xl border border-border bg-card/40 p-5 space-y-4">
+        <div
+          ref={graphCardRef}
+          className={`rounded-xl border border-border p-5 space-y-4 ${
+            isFullscreen ? "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background" : "bg-card/40"
+          }`}
+        >
           {/* Controls */}
           <div className="flex items-center justify-between flex-wrap gap-3">
             <h2 className="font-semibold text-foreground text-sm">Entity Relationship Graph</h2>
-            <GraphControls
-              activeTypes={activeTypes}
-              onToggleType={handleToggleType}
-              activeKinds={activeKinds}
-              onToggleKind={handleToggleKind}
-              physicsEnabled={physicsEnabled}
-              onTogglePhysics={() => setPhysicsEnabled((p) => !p)}
-              isFetching={isFetching}
-              onRefresh={() => refetch()}
-              nodeCountByType={nodeCountByType}
-            />
+            <div className="flex items-center gap-3 flex-wrap">
+              <GraphControls
+                activeTypes={activeTypes}
+                onToggleType={handleToggleType}
+                activeKinds={activeKinds}
+                onToggleKind={handleToggleKind}
+                physicsEnabled={physicsEnabled}
+                onTogglePhysics={() => setPhysicsEnabled((p) => !p)}
+                isFetching={isFetching}
+                onRefresh={() => refetch()}
+                nodeCountByType={nodeCountByType}
+              />
+              <button
+                onClick={toggleFullscreen}
+                title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                className="flex items-center gap-1 text-xs px-2.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
+              >
+                {isFullscreen ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+              </button>
+            </div>
           </div>
 
           {/* Graph canvas + optional node panel */}
-          <div className="rounded-lg border border-border bg-background/50 overflow-hidden">
+          <div
+            className={`rounded-lg border border-border bg-background/50 overflow-hidden ${
+              isFullscreen ? "flex-1 min-h-0" : ""
+            }`}
+          >
             {isLoading ? (
-              <div className="h-[440px] flex items-center justify-center">
+              <div className={`flex items-center justify-center ${isFullscreen ? "h-full" : "h-110"}`}>
                 <div className="text-xs text-muted-foreground animate-pulse">Loading graph…</div>
               </div>
             ) : (
-              <div className="flex gap-0">
-                <div className={selectedNode ? "flex-1 min-w-0" : "w-full"}>
+              <div className={`flex gap-0 ${isFullscreen ? "h-full" : ""}`}>
+                <div className={`${selectedNode ? "flex-1 min-w-0" : "w-full"} ${isFullscreen ? "h-full" : ""}`}>
                   <EntityRelationshipGraph
                     filteredNodes={filteredNodes}
                     filteredEdges={filteredEdges}
@@ -162,6 +201,7 @@ export default function KnowledgeGraphPage() {
                     physicsEnabled={physicsEnabled}
                     onNodeClick={setSelectedNodeId}
                     onStabilized={() => setPhysicsEnabled(false)}
+                    height={isFullscreen ? undefined : 440}
                   />
                 </div>
                 {selectedNode && (

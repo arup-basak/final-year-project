@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useHotkeys } from "react-hotkeys-hook";
 import {
   Activity,
   BarChart2,
@@ -14,16 +15,28 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { label: "Overview",        href: "/",                icon: LayoutDashboard },
-  { label: "Signal Feed",     href: "/signals",         icon: Activity        },
-  { label: "Portfolio",       href: "/portfolio",       icon: BarChart2       },
-  { label: "Knowledge Graph", href: "/knowledge-graph", icon: GitBranch       },
-  { label: "Macro Monitor",   href: "/macro",           icon: Globe           },
-  { label: "Research",        href: "/research",        icon: BookOpen        },
+  { label: "Overview",        href: "/",                icon: LayoutDashboard, hotkey: "o" },
+  { label: "Signal Feed",     href: "/signals",         icon: Activity,        hotkey: "s" },
+  { label: "Portfolio",       href: "/portfolio",       icon: BarChart2,       hotkey: "p" },
+  { label: "Knowledge Graph", href: "/knowledge-graph", icon: GitBranch,       hotkey: "k" },
+  { label: "Macro Monitor",   href: "/macro",           icon: Globe,           hotkey: "m" },
+  { label: "Research",        href: "/research",        icon: BookOpen,        hotkey: "r" },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+
+  // Press a nav item's letter (o, s, p, k, m, r) to jump straight to that page.
+  // Disabled while typing in inputs/textareas (react-hotkeys-hook default).
+  useHotkeys(
+    NAV_ITEMS.map((item) => item.hotkey),
+    (_event, handler) => {
+      const item = NAV_ITEMS.find((i) => i.hotkey === handler.keys?.join(""));
+      if (item) router.push(item.href);
+    },
+    [router],
+  );
 
   return (
     <aside className="w-64 shrink-0 h-screen flex flex-col border-r border-border bg-card/30 backdrop-blur-sm sticky top-0 z-20">
@@ -46,7 +59,7 @@ export function Sidebar() {
         <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50">
           Navigation
         </p>
-        {NAV_ITEMS.map(({ label, href, icon: Icon }) => {
+        {NAV_ITEMS.map(({ label, href, icon: Icon, hotkey }) => {
           const active = pathname === href;
           return (
             <Link
@@ -60,8 +73,12 @@ export function Sidebar() {
             >
               <Icon className="w-4 h-4 shrink-0" />
               <span>{label}</span>
-              {active && (
+              {active ? (
                 <span className="ml-auto w-1.5 h-1.5 rounded-full bg-success shrink-0" />
+              ) : (
+                <kbd className="ml-auto text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border border-border text-muted-foreground/60 shrink-0">
+                  {hotkey}
+                </kbd>
               )}
             </Link>
           );

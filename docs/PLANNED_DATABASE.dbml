@@ -1,0 +1,718 @@
+// MarketMind planned database design
+// Target: PostgreSQL (Neon) + pgvector
+// Derived from the current Prisma schema, ingestion jobs, knowledge graph,
+// macro monitor, research API, portfolio UI, and product roadmap.
+
+Project MarketMind {
+  database_type: 'PostgreSQL'
+  Note: 'Target schema for stock screening, RAG research, knowledge graphs, portfolio thesis tracking, and market-signal ingestion.'
+}
+
+Enum source_tier {
+  free_firehose
+  primary_source
+  surgical_paid
+}
+
+Enum source_transport {
+  rss
+  rest
+  xbrl
+  upload
+}
+
+Enum document_type {
+  news_article
+  exchange_filing
+  annual_report
+  earnings_transcript
+  policy_document
+  macro_release
+}
+
+Enum processing_status {
+  pending
+  processed
+  failed
+  discarded
+}
+
+Enum signal_category {
+  macro
+  earnings
+  commodity
+  regulatory
+  credibility
+  generic
+}
+
+Enum entity_type {
+  company
+  sector
+  commodity
+  macro
+  person
+  index
+  country
+}
+
+Enum relation_kind {
+  factual
+  causal
+  inferred
+}
+
+Enum impact_direction {
+  positive
+  negative
+  neutral
+  mixed
+}
+
+Enum security_type {
+  equity
+  etf
+  index
+}
+
+Enum exchange_code {
+  NSE
+  BSE
+}
+
+Enum period_type {
+  quarter
+  annual
+  trailing_twelve_months
+  point_in_time
+}
+
+Enum metric_value_type {
+  number
+  percentage
+  currency
+  ratio
+}
+
+Enum screen_operator {
+  eq
+  neq
+  gt
+  gte
+  lt
+  lte
+  between
+}
+
+Enum research_role {
+  user
+  assistant
+  system
+}
+
+Enum query_type {
+  domestic
+  international
+}
+
+Enum broker_name {
+  zerodha
+  groww
+  indmoney
+  manual
+}
+
+Enum thesis_status {
+  intact
+  at_risk
+  broken
+  closed
+}
+
+Enum criterion_status {
+  met
+  watch
+  breached
+  unknown
+}
+
+Enum alert_severity {
+  info
+  warning
+  critical
+}
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email varchar(320) [not null, unique]
+  display_name varchar(120)
+  timezone varchar(64) [not null, default: 'Asia/Kolkata']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table broker_accounts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  broker broker_name [not null]
+  external_user_id varchar(128)
+  access_token_ciphertext text [note: 'Encrypted at application/KMS layer; never store plaintext tokens.']
+  token_expires_at timestamptz
+  last_synced_at timestamptz
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, broker, external_user_id) [unique]
+    (user_id, is_active)
+  }
+}
+
+Table sectors {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(120) [not null, unique]
+  parent_id uuid [ref: > sectors.id]
+  description text
+}
+
+Table securities {
+  id uuid [pk, default: `gen_random_uuid()`]
+  isin varchar(12) [unique]
+  ticker varchar(32) [not null]
+  exchange exchange_code [not null]
+  name varchar(255) [not null]
+  security_type security_type [not null, default: 'equity']
+  sector_id uuid [ref: > sectors.id]
+  currency char(3) [not null, default: 'INR']
+  market_cap_category varchar(32)
+  is_active boolean [not null, default: true]
+  listed_at date
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (exchange, ticker) [unique]
+    (sector_id, is_active)
+  }
+}
+
+Table market_prices {
+  id bigint [pk, increment]
+  security_id uuid [not null, ref: > securities.id]
+  interval varchar(8) [not null, default: '1d']
+  observed_at timestamptz [not null]
+  open numeric(18,4)
+  high numeric(18,4)
+  low numeric(18,4)
+  close numeric(18,4) [not null]
+  adjusted_close numeric(18,4)
+  volume bigint
+  source varchar(80) [not null]
+
+  Indexes {
+    (security_id, interval, observed_at) [unique]
+    (observed_at)
+  }
+}
+
+Table metric_definitions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  code varchar(64) [not null, unique, note: 'Examples: revenue, pe_ratio, roe, debt_to_equity, promoter_holding.']
+  label varchar(120) [not null]
+  category varchar(64) [not null]
+  value_type metric_value_type [not null]
+  unit varchar(32)
+  description text
+  higher_is_better boolean
+}
+
+Table security_metric_values {
+  id bigint [pk, increment]
+  security_id uuid [not null, ref: > securities.id]
+  metric_id uuid [not null, ref: > metric_definitions.id]
+  period_type period_type [not null]
+  period_end date [not null]
+  value numeric(24,6) [not null]
+  currency char(3)
+  source_document_id uuid [ref: > documents.id]
+  reported_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (security_id, metric_id, period_type, period_end) [unique]
+    (metric_id, period_end, value)
+    (security_id, period_end)
+  }
+}
+
+Table saved_screens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  name varchar(120) [not null]
+  description text
+  is_public boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, name) [unique]
+  }
+}
+
+Table screen_filters {
+  id uuid [pk, default: `gen_random_uuid()`]
+  screen_id uuid [not null, ref: > saved_screens.id]
+  metric_id uuid [not null, ref: > metric_definitions.id]
+  operator screen_operator [not null]
+  value_min numeric(24,6) [not null]
+  value_max numeric(24,6)
+  period_type period_type [not null, default: 'trailing_twelve_months']
+  sort_order int [not null, default: 0]
+
+  Indexes {
+    (screen_id, sort_order)
+  }
+}
+
+Table screen_runs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  screen_id uuid [not null, ref: > saved_screens.id]
+  run_at timestamptz [not null, default: `now()`]
+  matched_count int [not null]
+  result_snapshot jsonb [not null, note: 'Ticker IDs, displayed metrics, and ranks at execution time.']
+
+  Indexes {
+    (screen_id, run_at)
+  }
+}
+
+Table sources {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(160) [not null, unique]
+  tier source_tier [not null]
+  transport source_transport [not null]
+  base_url text
+  config jsonb [not null, default: '{}']
+  enabled boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table source_cursors {
+  source_id uuid [pk, ref: > sources.id]
+  cursor_value text
+  last_published_at timestamptz
+  last_run_at timestamptz
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table raw_events {
+  id uuid [pk, default: `gen_random_uuid()`]
+  source_id uuid [not null, ref: > sources.id]
+  dedup_key char(64) [not null, unique]
+  raw jsonb [not null]
+  status processing_status [not null, default: 'pending']
+  error_message text
+  fetched_at timestamptz [not null, default: `now()`]
+  processed_at timestamptz
+
+  Indexes {
+    (status, fetched_at)
+    (source_id, fetched_at)
+  }
+}
+
+Table document_clusters {
+  id uuid [pk, default: `gen_random_uuid()`]
+  representative_document_id uuid
+  member_count int [not null, default: 1]
+  first_seen_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table documents {
+  id uuid [pk, default: `gen_random_uuid()`]
+  cluster_id uuid [ref: > document_clusters.id]
+  source_id uuid [not null, ref: > sources.id]
+  raw_event_id uuid [ref: > raw_events.id]
+  document_type document_type [not null]
+  external_id varchar(255)
+  url text [not null]
+  canonical_url text [not null]
+  title text [not null]
+  summary text
+  body_text text
+  language char(5) [not null, default: 'en']
+  published_at timestamptz [not null, note: 'Source timestamp; immutable after insert.']
+  ingested_at timestamptz [not null, default: `now()`]
+  semantic_density numeric(5,4)
+  sentiment numeric(5,4)
+  category signal_category
+  status processing_status [not null, default: 'pending']
+  content_hash char(64) [not null, unique]
+  metadata jsonb [not null, default: '{}']
+
+  Indexes {
+    (published_at)
+    (source_id, published_at)
+    (cluster_id)
+    (status, semantic_density)
+  }
+}
+
+Ref: document_clusters.representative_document_id > documents.id
+
+Table document_chunks {
+  id uuid [pk, default: `gen_random_uuid()`]
+  document_id uuid [not null, ref: > documents.id]
+  chunk_index int [not null]
+  content text [not null]
+  token_count int [not null]
+  page_number int
+  section_title varchar(255)
+  embedding vector(1536) [note: 'pgvector column; dimension must match the selected embedding model.']
+  embedding_model varchar(100)
+  content_tsv tsvector [note: 'PostgreSQL full-text index for hybrid keyword + vector retrieval.']
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (document_id, chunk_index) [unique]
+  }
+}
+
+Table entities {
+  id uuid [pk, default: `gen_random_uuid()`]
+  type entity_type [not null]
+  canonical_name varchar(255) [not null]
+  external_id varchar(128) [unique, note: 'Wikidata QID or another authoritative identifier.']
+  security_id uuid [ref: > securities.id]
+  description text
+  source varchar(80) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (type, canonical_name)
+    (security_id) [unique]
+  }
+}
+
+Table entity_aliases {
+  id uuid [pk, default: `gen_random_uuid()`]
+  entity_id uuid [not null, ref: > entities.id]
+  alias varchar(255) [not null]
+  alias_type varchar(32) [not null, default: 'name']
+
+  Indexes {
+    (entity_id, alias) [unique]
+    (alias)
+  }
+}
+
+Table entity_relations {
+  id uuid [pk, default: `gen_random_uuid()`]
+  from_entity_id uuid [not null, ref: > entities.id]
+  to_entity_id uuid [not null, ref: > entities.id]
+  label varchar(120) [not null]
+  kind relation_kind [not null]
+  direction impact_direction [not null, default: 'neutral']
+  weight numeric(5,4) [not null, default: 1.0]
+  confidence numeric(5,4) [not null, default: 1.0]
+  valid_from date
+  valid_to date
+  source varchar(80) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (from_entity_id, to_entity_id, label, kind) [unique]
+    (from_entity_id, kind)
+    (to_entity_id, kind)
+  }
+}
+
+Table document_entity_mentions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  document_id uuid [not null, ref: > documents.id]
+  chunk_id uuid [ref: > document_chunks.id]
+  entity_id uuid [not null, ref: > entities.id]
+  mention_text varchar(255) [not null]
+  start_offset int
+  end_offset int
+  confidence numeric(5,4) [not null]
+  sentiment numeric(5,4)
+
+  Indexes {
+    (document_id, entity_id)
+    (entity_id, document_id)
+  }
+}
+
+Table relation_evidence {
+  relation_id uuid [not null, ref: > entity_relations.id]
+  chunk_id uuid [not null, ref: > document_chunks.id]
+  evidence_text text
+  confidence numeric(5,4) [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (relation_id, chunk_id) [pk]
+    (chunk_id)
+  }
+}
+
+Table macro_indicators {
+  id varchar(64) [pk]
+  entity_id uuid [ref: > entities.id]
+  label varchar(120) [not null]
+  category varchar(64) [not null]
+  unit varchar(32)
+  source_id uuid [ref: > sources.id]
+  impact_note text
+  display_order int [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+}
+
+Table macro_observations {
+  id uuid [pk, default: `gen_random_uuid()`]
+  indicator_id varchar(64) [not null, ref: > macro_indicators.id]
+  numeric_value numeric(18,6)
+  display_value varchar(80) [not null]
+  delta numeric(18,6)
+  observed_at timestamptz [not null]
+  source_document_id uuid [ref: > documents.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (indicator_id, observed_at) [unique]
+  }
+}
+
+Table research_sessions {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  title varchar(255)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, updated_at)
+  }
+}
+
+Table research_messages {
+  id uuid [pk, default: `gen_random_uuid()`]
+  session_id uuid [not null, ref: > research_sessions.id]
+  parent_message_id uuid [ref: > research_messages.id]
+  role research_role [not null]
+  content text [not null]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (session_id, created_at)
+  }
+}
+
+Table research_runs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  query_message_id uuid [not null, unique, ref: > research_messages.id]
+  answer_message_id uuid [unique, ref: > research_messages.id]
+  primary_entity_id uuid [ref: > entities.id]
+  query_type query_type [not null, default: 'domestic']
+  confidence numeric(5,4)
+  summary text
+  query_embedding vector(1536)
+  model varchar(100) [not null]
+  prompt_version varchar(64)
+  structured_output jsonb [not null, note: 'Propagation chain, India exposure, and global-market analysis.']
+  latency_ms int
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table research_citations {
+  id uuid [pk, default: `gen_random_uuid()`]
+  research_run_id uuid [not null, ref: > research_runs.id]
+  chunk_id uuid [ref: > document_chunks.id]
+  external_url text
+  title text [not null]
+  citation_order int [not null]
+  relevance_score numeric(5,4)
+  quoted_text text
+
+  Indexes {
+    (research_run_id, citation_order) [unique]
+    (chunk_id)
+  }
+}
+
+Table research_impacts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  research_run_id uuid [not null, ref: > research_runs.id]
+  security_id uuid [not null, ref: > securities.id]
+  degree smallint [not null, note: '0=trigger, 1=direct, 2=second degree, 3=third degree.']
+  direction impact_direction [not null]
+  magnitude_min_pct numeric(8,4)
+  magnitude_max_pct numeric(8,4)
+  mechanism text [not null]
+  confidence numeric(5,4)
+
+  Indexes {
+    (research_run_id, security_id, degree) [unique]
+  }
+}
+
+Table portfolios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  name varchar(120) [not null]
+  base_currency char(3) [not null, default: 'INR']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, name) [unique]
+  }
+}
+
+Table holdings {
+  id uuid [pk, default: `gen_random_uuid()`]
+  portfolio_id uuid [not null, ref: > portfolios.id]
+  security_id uuid [not null, ref: > securities.id]
+  broker_account_id uuid [ref: > broker_accounts.id]
+  quantity numeric(20,6) [not null]
+  average_price numeric(18,4) [not null]
+  last_price numeric(18,4)
+  product varchar(32)
+  synced_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (portfolio_id, security_id, broker_account_id) [unique]
+    (security_id)
+  }
+}
+
+Table investment_theses {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  portfolio_id uuid [ref: > portfolios.id]
+  security_id uuid [not null, ref: > securities.id]
+  title varchar(255) [not null]
+  thesis_text text [not null]
+  entry_price numeric(18,4)
+  target_price numeric(18,4)
+  status thesis_status [not null, default: 'intact']
+  opened_at date [not null]
+  closed_at date
+  latest_reason text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, security_id, status)
+    (portfolio_id, status)
+  }
+}
+
+Table thesis_criteria {
+  id uuid [pk, default: `gen_random_uuid()`]
+  thesis_id uuid [not null, ref: > investment_theses.id]
+  description text [not null]
+  criterion_type varchar(32) [not null, note: 'catalyst, risk, management_claim, or financial_threshold.']
+  metric_id uuid [ref: > metric_definitions.id]
+  operator screen_operator
+  threshold_value numeric(24,6)
+  sort_order int [not null, default: 0]
+
+  Indexes {
+    (thesis_id, sort_order)
+  }
+}
+
+Table thesis_checks {
+  id uuid [pk, default: `gen_random_uuid()`]
+  thesis_id uuid [not null, ref: > investment_theses.id]
+  criterion_id uuid [ref: > thesis_criteria.id]
+  document_id uuid [ref: > documents.id]
+  research_run_id uuid [ref: > research_runs.id]
+  status criterion_status [not null]
+  reason text [not null]
+  confidence numeric(5,4)
+  checked_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (thesis_id, checked_at)
+    (criterion_id, checked_at)
+  }
+}
+
+Table alerts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, ref: > users.id]
+  security_id uuid [ref: > securities.id]
+  thesis_id uuid [ref: > investment_theses.id]
+  document_id uuid [ref: > documents.id]
+  alert_type varchar(64) [not null]
+  severity alert_severity [not null]
+  title varchar(255) [not null]
+  body text [not null]
+  is_read boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  read_at timestamptz
+
+  Indexes {
+    (user_id, is_read, created_at)
+    (thesis_id, created_at)
+  }
+}
+
+TableGroup identity_and_portfolio {
+  users
+  broker_accounts
+  portfolios
+  holdings
+  investment_theses
+  thesis_criteria
+  thesis_checks
+  alerts
+}
+
+TableGroup screening_and_market_data {
+  sectors
+  securities
+  market_prices
+  metric_definitions
+  security_metric_values
+  saved_screens
+  screen_filters
+  screen_runs
+}
+
+TableGroup ingestion_and_rag {
+  sources
+  source_cursors
+  raw_events
+  document_clusters
+  documents
+  document_chunks
+}
+
+TableGroup knowledge_graph {
+  entities
+  entity_aliases
+  entity_relations
+  document_entity_mentions
+  relation_evidence
+  macro_indicators
+  macro_observations
+}
+
+TableGroup research {
+  research_sessions
+  research_messages
+  research_runs
+  research_citations
+  research_impacts
+}

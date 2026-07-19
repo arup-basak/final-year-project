@@ -14,7 +14,8 @@
     "db:deploy": "turbo run db:deploy",
     "db:push": "turbo run db:push",
     "db:setup": "turbo run db:generate db:push",
-    "seed": "bun --filter @repo/db seed-kg",
+    "seed": "bun --filter @repo/db seed-kg && bun --filter @repo/db seed-macro",
+    "seed:macro": "bun --filter @repo/db seed-macro",
     "postinstall": "turbo run db:generate"
   },
   "devDependencies": {

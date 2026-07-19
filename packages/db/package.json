@@ -13,7 +13,8 @@
     "db:deploy": "bun src/migrate.ts deploy",
     "db:reset": "bun src/migrate.ts reset",
     "db:studio": "prisma studio",
-    "seed-kg": "bun src/seed-kg.ts"
+    "seed-kg": "bun src/seed-kg.ts",
+    "seed-macro": "bun src/seed-macro.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",

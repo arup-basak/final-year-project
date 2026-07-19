@@ -1,164 +1,403 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDownToLine,
+  BarChart3,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  TrendingDown,
+  CircleDollarSign,
+  Link2,
+  RefreshCcw,
+  ShieldCheck,
   TrendingUp,
+  Upload,
   XCircle,
 } from "lucide-react";
-import { PORTFOLIO, type PortfolioStock, type ThesisStatus } from "@/lib/mock-data";
+import { PORTFOLIO, type ThesisStatus } from "@/lib/mock-data";
 import { TickerBadge } from "@/components/ticker-badge";
+
+type BrokerName = "Zerodha" | "Groww" | "INDmoney";
+
+type Holding = {
+  broker: BrokerName;
+  ticker: string;
+  name?: string;
+  exchange?: string;
+  isin?: string;
+  sector: string;
+  quantity: number;
+  settledQuantity?: number;
+  averagePrice: number;
+  lastPrice: number;
+  closePrice?: number;
+  pnl: number;
+  dayChange?: number;
+  dayChangePct?: number;
+  product?: string;
+};
+
+type ZerodhaHoldingsResponse = {
+  broker: "Zerodha";
+  profile?: { userName?: string; userId?: string } | null;
+  syncedAt: string;
+  holdings: Holding[];
+};
 
 const STATUS_CONFIG: Record<
   ThesisStatus,
-  { label: string; cls: string; rowCls: string; icon: typeof AlertTriangle }
+  { label: string; cls: string; icon: typeof AlertTriangle }
 > = {
   intact: {
     label: "INTACT",
     cls: "border-success/30 bg-success/10 text-success",
-    rowCls: "",
     icon: TrendingUp,
   },
   "at-risk": {
     label: "AT RISK",
     cls: "border-warning/30 bg-warning/10 text-warning",
-    rowCls: "bg-warning/3",
     icon: AlertTriangle,
   },
   broken: {
     label: "BROKEN",
     cls: "border-destructive/30 bg-destructive/10 text-destructive",
-    rowCls: "bg-destructive/3",
     icon: XCircle,
   },
 };
 
-function PortfolioCard({
-  stock,
+const CONNECTORS: {
+  broker: BrokerName;
+  label: string;
+  mode: "api" | "import";
+  note: string;
+}[] = [
+  {
+    broker: "Zerodha",
+    label: "Kite Connect",
+    mode: "api",
+    note: "Official API sync for holdings after Kite login.",
+  },
+  {
+    broker: "Groww",
+    label: "CSV Import",
+    mode: "import",
+    note: "Use exported holdings until a supported retail API exists.",
+  },
+  {
+    broker: "INDmoney",
+    label: "CSV Import",
+    mode: "import",
+    note: "Import portfolio rows from reports or manual export.",
+  },
+];
+
+const DEMO_IMPORTED_HOLDINGS: Holding[] = PORTFOLIO.map((stock, index) => ({
+  broker: index % 3 === 0 ? "Groww" : index % 3 === 1 ? "Zerodha" : "INDmoney",
+  ticker: stock.ticker,
+  name: stock.name,
+  sector: stock.sector,
+  quantity: [12, 8, 25, 40, 16, 6, 18, 30][index] ?? 10,
+  averagePrice: stock.bought,
+  lastPrice: stock.cmp,
+  pnl: (stock.cmp - stock.bought) * ([12, 8, 25, 40, 16, 6, 18, 30][index] ?? 10),
+  dayChangePct: [0.7, -0.5, 1.2, -2.1, 0.3, -0.8, 1.9, -0.2][index] ?? 0,
+}));
+
+function currency(value: number) {
+  return value.toLocaleString("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  });
+}
+
+function pct(value: number) {
+  return `${value >= 0 ? "+" : ""}${value.toFixed(1)}%`;
+}
+
+function normaliseTicker(value: string) {
+  return value.trim().toUpperCase().replace(".NS", "");
+}
+
+function matchThesis(holding: Holding) {
+  return PORTFOLIO.find((stock) => stock.ticker === holding.ticker);
+}
+
+function deriveSector(ticker: string) {
+  return PORTFOLIO.find((stock) => stock.ticker === ticker)?.sector ?? "Unclassified";
+}
+
+function parseImportedHoldings(text: string, broker: BrokerName): Holding[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map<Holding | null>((line, index) => {
+      const cells = line.split(/,|\t/).map((cell) => cell.trim());
+      const looksLikeHeader = index === 0 && /ticker|symbol|quantity|qty/i.test(line);
+      if (looksLikeHeader) return null;
+
+      const ticker = normaliseTicker(cells[0] ?? "");
+      const quantity = Number(cells[1] ?? 0);
+      const averagePrice = Number(cells[2] ?? 0);
+      const lastPrice = Number(cells[3] ?? cells[2] ?? 0);
+      if (!ticker || !Number.isFinite(quantity) || quantity <= 0) return null;
+
+      const sector = cells[4] || deriveSector(ticker);
+      return {
+        broker,
+        ticker,
+        name: PORTFOLIO.find((stock) => stock.ticker === ticker)?.name,
+        sector,
+        quantity,
+        averagePrice,
+        lastPrice,
+        pnl: (lastPrice - averagePrice) * quantity,
+      };
+    })
+    .filter((holding): holding is Holding => holding !== null);
+}
+
+function ConnectorCard({
+  broker,
+  connected,
+  disabled,
+  onConnect,
+}: {
+  broker: (typeof CONNECTORS)[number];
+  connected: boolean;
+  disabled: boolean;
+  onConnect: () => void;
+}) {
+  const Icon = broker.mode === "api" ? Link2 : Upload;
+
+  return (
+    <div className="rounded-lg border border-border bg-card/40 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Icon className="h-4 w-4 text-success" />
+            <h3 className="text-sm font-semibold text-foreground">{broker.broker}</h3>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{broker.label}</p>
+        </div>
+        <span
+          className={`rounded border px-2 py-0.5 text-[10px] font-mono ${
+            connected
+              ? "border-success/30 bg-success/10 text-success"
+              : "border-border bg-muted/30 text-muted-foreground"
+          }`}
+        >
+          {connected ? "CONNECTED" : broker.mode === "api" ? "READY" : "IMPORT"}
+        </span>
+      </div>
+      <p className="mt-4 min-h-10 text-xs leading-relaxed text-muted-foreground">{broker.note}</p>
+      <button
+        onClick={onConnect}
+        disabled={disabled}
+        className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {broker.mode === "api" ? <Link2 className="h-4 w-4" /> : <ArrowDownToLine className="h-4 w-4" />}
+        {broker.mode === "api" ? "Connect" : "Use Import"}
+      </button>
+    </div>
+  );
+}
+
+function AnalysisPanel({ holdings }: { holdings: Holding[] }) {
+  const invested = holdings.reduce((sum, holding) => sum + holding.averagePrice * holding.quantity, 0);
+  const current = holdings.reduce((sum, holding) => sum + holding.lastPrice * holding.quantity, 0);
+  const pnl = current - invested;
+  const pnlPct = invested ? (pnl / invested) * 100 : 0;
+  const sectors = holdings.reduce<Record<string, number>>((acc, holding) => {
+    acc[holding.sector] = (acc[holding.sector] ?? 0) + holding.lastPrice * holding.quantity;
+    return acc;
+  }, {});
+  const topSector = Object.entries(sectors).sort((a, b) => b[1] - a[1])[0];
+  const topHolding = [...holdings].sort(
+    (a, b) => b.lastPrice * b.quantity - a.lastPrice * a.quantity,
+  )[0];
+  const thesisCounts = holdings.reduce(
+    (acc, holding) => {
+      const thesis = matchThesis(holding);
+      if (!thesis) acc.unmapped += 1;
+      else acc[thesis.status] += 1;
+      return acc;
+    },
+    { intact: 0, "at-risk": 0, broken: 0, unmapped: 0 },
+  );
+  const warnings = [
+    topSector && topSector[1] / current > 0.4
+      ? `${topSector[0]} concentration is ${(topSector[1] / current * 100).toFixed(0)}%`
+      : null,
+    topHolding && topHolding.lastPrice * topHolding.quantity > current * 0.25
+      ? `${topHolding.ticker} is above 25% of portfolio value`
+      : null,
+    thesisCounts.broken > 0 ? `${thesisCounts.broken} holding has a broken thesis` : null,
+    thesisCounts.unmapped > 0 ? `${thesisCounts.unmapped} holding needs a thesis mapped` : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="rounded-lg border border-border bg-card/40 p-5">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">Portfolio Analysis</h2>
+          <p className="text-xs text-muted-foreground">Allocation, thesis risk, and concentration checks</p>
+        </div>
+        <BarChart3 className="h-5 w-5 text-success" />
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-4">
+        {[
+          { label: "Current Value", value: currency(current), cls: "text-foreground" },
+          { label: "Invested", value: currency(invested), cls: "text-foreground" },
+          { label: "Total P&L", value: currency(pnl), cls: pnl >= 0 ? "text-success" : "text-destructive" },
+          { label: "Return", value: pct(pnlPct), cls: pnlPct >= 0 ? "text-success" : "text-destructive" },
+        ].map((metric) => (
+          <div key={metric.label} className="rounded-lg border border-border bg-muted/20 p-3">
+            <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{metric.label}</div>
+            <div className={`mt-1 font-mono text-lg font-semibold ${metric.cls}`}>{metric.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_0.9fr]">
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Sector Exposure
+            </h3>
+            <span className="text-xs text-muted-foreground">{Object.keys(sectors).length} sectors</span>
+          </div>
+          <div className="space-y-3">
+            {Object.entries(sectors)
+              .sort((a, b) => b[1] - a[1])
+              .map(([sector, value]) => (
+                <div key={sector}>
+                  <div className="mb-1 flex justify-between text-xs">
+                    <span className="text-foreground">{sector}</span>
+                    <span className="font-mono text-muted-foreground">{((value / current) * 100).toFixed(1)}%</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted/40">
+                    <div className="h-full bg-success" style={{ width: `${(value / current) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border bg-muted/20 p-4">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Risk Flags
+          </h3>
+          {warnings.length ? (
+            <div className="space-y-2">
+              {warnings.map((warning) => (
+                <div key={warning} className="flex items-start gap-2 text-sm text-warning">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{warning}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-start gap-2 text-sm text-success">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>No concentration or thesis health flags from current holdings.</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HoldingRow({
+  holding,
   expanded,
   onToggle,
 }: {
-  stock: PortfolioStock;
+  holding: Holding;
   expanded: boolean;
   onToggle: () => void;
 }) {
-  const cfg = STATUS_CONFIG[stock.status];
-  const pnl = ((stock.cmp - stock.bought) / stock.bought) * 100;
-  const pnlAbs = stock.cmp - stock.bought;
+  const thesis = matchThesis(holding);
+  const currentValue = holding.lastPrice * holding.quantity;
+  const invested = holding.averagePrice * holding.quantity;
+  const returnPct = invested ? (holding.pnl / invested) * 100 : 0;
 
   return (
-    <div
-      className={`rounded-xl border border-border bg-card/40 overflow-hidden transition-colors ${
-        stock.status === "broken" ? "border-destructive/20" : stock.status === "at-risk" ? "border-warning/20" : ""
-      }`}
-    >
+    <div className="overflow-hidden rounded-lg border border-border bg-card/40">
       <button
         onClick={onToggle}
-        className="w-full px-5 py-4 flex items-center gap-4 hover:bg-muted/10 transition-colors text-left"
+        className="grid w-full grid-cols-[minmax(96px,0.8fr)_minmax(140px,1.4fr)_minmax(110px,0.7fr)_minmax(120px,0.8fr)_minmax(86px,0.6fr)_32px] items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-muted/10"
       >
-        {/* Ticker */}
-        <div className="w-28 shrink-0">
-          <TickerBadge symbol={stock.ticker} className="font-mono font-bold text-foreground hover:text-success hover:underline transition-colors">
-            {stock.ticker}
+        <div>
+          <TickerBadge symbol={holding.ticker} className="font-mono font-bold text-foreground hover:text-success">
+            {holding.ticker}
           </TickerBadge>
-          <div className="text-xs text-muted-foreground">{stock.sector}</div>
+          <div className="text-xs text-muted-foreground">{holding.broker}</div>
         </div>
-
-        {/* Name */}
-        <div className="flex-1 min-w-0">
-          <div className="font-medium text-sm text-foreground">{stock.name}</div>
-          <div className="text-xs text-muted-foreground truncate mt-0.5 max-w-md">
-            {stock.thesis}
-          </div>
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium text-foreground">{holding.name ?? thesis?.name ?? holding.ticker}</div>
+          <div className="truncate text-xs text-muted-foreground">{holding.sector}</div>
         </div>
-
-        {/* Prices */}
-        <div className="text-right shrink-0 hidden lg:block">
+        <div className="font-mono text-sm text-foreground">
+          {holding.quantity.toLocaleString("en-IN")}
+          <div className="text-xs text-muted-foreground">{holding.product ?? holding.exchange ?? "EQ"}</div>
+        </div>
+        <div>
+          <div className="font-mono text-sm text-foreground">{currency(currentValue)}</div>
           <div className="text-xs text-muted-foreground">
-            ₹{stock.bought.toLocaleString("en-IN")} → ₹{stock.cmp.toLocaleString("en-IN")}
-          </div>
-          <div
-            className={`font-mono font-semibold text-sm flex items-center justify-end gap-1 ${
-              pnl >= 0 ? "text-success" : "text-destructive"
-            }`}
-          >
-            {pnl >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-            {pnl >= 0 ? "+" : ""}
-            {pnl.toFixed(1)}% (₹{pnlAbs >= 0 ? "+" : ""}
-            {pnlAbs.toFixed(0)})
+            Avg {currency(holding.averagePrice)} · LTP {currency(holding.lastPrice)}
           </div>
         </div>
-
-        {/* Status */}
-        <div className="shrink-0">
-          <span className={`text-xs font-mono border px-2 py-0.5 rounded ${cfg.cls}`}>
-            {cfg.label}
-          </span>
+        <div className={`font-mono text-sm font-semibold ${holding.pnl >= 0 ? "text-success" : "text-destructive"}`}>
+          {pct(returnPct)}
+          <div className="text-xs">{currency(holding.pnl)}</div>
         </div>
-
-        {/* Toggle */}
-        <div className="shrink-0 text-muted-foreground">
-          {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        <div className="text-muted-foreground">
+          {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </div>
       </button>
 
       {expanded && (
-        <div className="border-t border-border px-5 py-5 grid md:grid-cols-2 gap-6">
-          {/* Thesis details */}
+        <div className="grid gap-5 border-t border-border px-4 py-4 md:grid-cols-[1fr_0.8fr]">
           <div>
-            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">
-              Investment Thesis
+            <h4 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Thesis Link
             </h4>
-            <ul className="space-y-2">
-              {stock.thesisBullets.map((b) => (
-                <li key={b} className="flex items-start gap-2 text-sm text-foreground">
-                  <span className="text-success mt-0.5 shrink-0">›</span>
-                  {b}
-                </li>
-              ))}
-            </ul>
+            {thesis ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className={`rounded border px-2 py-0.5 text-xs font-mono ${STATUS_CONFIG[thesis.status].cls}`}>
+                    {STATUS_CONFIG[thesis.status].label}
+                  </span>
+                  <span className="text-xs text-muted-foreground">Started {thesis.thesisDate}</span>
+                </div>
+                <p className="text-sm leading-relaxed text-foreground">{thesis.thesis}</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{thesis.statusReason}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-warning">
+                No thesis mapped. Add this ticker to the thesis tracker before relying on automated health checks.
+              </p>
+            )}
           </div>
 
-          {/* Status + metrics */}
-          <div className="space-y-4">
-            <div>
-              <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2">
-                Thesis Status
-              </h4>
-              <div
-                className={`rounded-lg border p-3 text-sm leading-relaxed ${
-                  stock.status === "broken"
-                    ? "border-destructive/30 bg-destructive/5 text-destructive"
-                    : stock.status === "at-risk"
-                      ? "border-warning/30 bg-warning/5 text-warning"
-                      : "border-success/30 bg-success/5 text-success"
-                }`}
-              >
-                {stock.statusReason}
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: "Invested", value: currency(invested) },
+              { label: "Current", value: currency(currentValue) },
+              { label: "Day Move", value: holding.dayChangePct === undefined ? "n/a" : pct(holding.dayChangePct) },
+              { label: "ISIN", value: holding.isin ?? "n/a" },
+            ].map((metric) => (
+              <div key={metric.label} className="rounded-lg border border-border bg-muted/20 p-3">
+                <div className="text-xs text-muted-foreground">{metric.label}</div>
+                <div className="mt-1 break-words font-mono text-sm font-semibold text-foreground">{metric.value}</div>
               </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                { label: "Target", value: `₹${stock.targetPrice.toLocaleString("en-IN")}` },
-                { label: "Mkt Cap", value: stock.marketCap },
-                { label: "P/E", value: `${stock.pe}x` },
-              ].map((m) => (
-                <div key={m.label} className="bg-muted/30 rounded-lg p-3 border border-border">
-                  <div className="text-xs text-muted-foreground">{m.label}</div>
-                  <div className="font-mono font-semibold text-sm text-foreground mt-0.5">
-                    {m.value}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="text-xs text-muted-foreground">
-              Thesis initiated: {stock.thesisDate}
-            </div>
+            ))}
           </div>
         </div>
       )}
@@ -167,147 +406,229 @@ function PortfolioCard({
 }
 
 export default function PortfolioPage() {
+  const [holdings, setHoldings] = useState<Holding[]>(DEMO_IMPORTED_HOLDINGS);
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<ThesisStatus | "All">("All");
+  const [filterStatus, setFilterStatus] = useState<ThesisStatus | "All" | "unmapped">("All");
+  const [selectedImportBroker, setSelectedImportBroker] = useState<BrokerName>("Groww");
+  const [importText, setImportText] = useState("");
+  const [syncState, setSyncState] = useState<"idle" | "syncing" | "error">("idle");
+  const [message, setMessage] = useState<string | null>(null);
 
-  const filtered = filterStatus === "All" ? PORTFOLIO : PORTFOLIO.filter((p) => p.status === filterStatus);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const broker = params.get("broker");
+    const brokerError = params.get("broker_error");
+    if (broker === "zerodha") {
+      setMessage("Zerodha connected. Sync holdings to refresh live positions.");
+      window.history.replaceState(null, "", "/portfolio");
+    }
+    if (brokerError) {
+      setMessage(`Broker connection failed: ${brokerError}`);
+      window.history.replaceState(null, "", "/portfolio");
+    }
+  }, []);
 
-  const totalInvested = PORTFOLIO.reduce((a, p) => a + p.bought, 0);
-  const totalCurrent = PORTFOLIO.reduce((a, p) => a + p.cmp, 0);
-  const totalPnlPct = ((totalCurrent - totalInvested) / totalInvested) * 100;
+  const connectedBrokers = useMemo(
+    () => new Set<BrokerName>(holdings.map((holding) => holding.broker)),
+    [holdings],
+  );
 
-  const intactCount = PORTFOLIO.filter((p) => p.status === "intact").length;
-  const atRiskCount = PORTFOLIO.filter((p) => p.status === "at-risk").length;
-  const brokenCount = PORTFOLIO.filter((p) => p.status === "broken").length;
+  const filtered = holdings.filter((holding) => {
+    if (filterStatus === "All") return true;
+    const thesis = matchThesis(holding);
+    if (filterStatus === "unmapped") return !thesis;
+    return thesis?.status === filterStatus;
+  });
+
+  async function connectZerodha() {
+    setSyncState("syncing");
+    setMessage(null);
+    const response = await fetch("/api/broker/zerodha/login");
+    const payload = (await response.json()) as { loginUrl?: string; error?: string };
+    setSyncState("idle");
+    if (!response.ok || !payload.loginUrl) {
+      setMessage(payload.error ?? "Unable to start Zerodha login");
+      return;
+    }
+    window.location.href = payload.loginUrl;
+  }
+
+  async function syncZerodhaHoldings() {
+    setSyncState("syncing");
+    setMessage(null);
+    const response = await fetch("/api/broker/zerodha/holdings");
+    const payload = (await response.json()) as ZerodhaHoldingsResponse | { error?: string };
+    if (!response.ok || !("holdings" in payload)) {
+      setSyncState("error");
+      setMessage((payload as { error?: string }).error ?? "Unable to sync Zerodha holdings");
+      return;
+    }
+    setHoldings((current) => [
+      ...current.filter((holding) => holding.broker !== "Zerodha"),
+      ...payload.holdings.map((holding) => ({
+        ...holding,
+        sector: holding.sector || deriveSector(holding.ticker),
+        name: holding.name ?? PORTFOLIO.find((stock) => stock.ticker === holding.ticker)?.name,
+      })),
+    ]);
+    setSyncState("idle");
+    setMessage(`Synced ${payload.holdings.length} Zerodha holdings.`);
+  }
+
+  function importHoldings() {
+    const parsed = parseImportedHoldings(importText, selectedImportBroker);
+    if (!parsed.length) {
+      setMessage("Paste rows as ticker, quantity, average price, last price, sector.");
+      return;
+    }
+    setHoldings((current) => [
+      ...current.filter((holding) => holding.broker !== selectedImportBroker),
+      ...parsed,
+    ]);
+    setImportText("");
+    setMessage(`Imported ${parsed.length} ${selectedImportBroker} holdings.`);
+  }
+
+  const thesisStatusCounts = holdings.reduce(
+    (acc, holding) => {
+      const thesis = matchThesis(holding);
+      if (!thesis) acc.unmapped += 1;
+      else acc[thesis.status] += 1;
+      return acc;
+    },
+    { intact: 0, "at-risk": 0, broken: 0, unmapped: 0 },
+  );
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm border-b border-border px-8 py-4">
-        <h1 className="font-bold text-lg text-foreground">Portfolio</h1>
-        <p className="text-xs text-muted-foreground">Thesis health · Credibility tracking</p>
+      <div className="sticky top-0 z-10 border-b border-border bg-background/85 px-8 py-4 backdrop-blur-sm">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-lg font-bold text-foreground">Portfolio</h1>
+            <p className="text-xs text-muted-foreground">Broker holdings · Thesis health · Risk analysis</p>
+          </div>
+          <button
+            onClick={syncZerodhaHoldings}
+            disabled={syncState === "syncing"}
+            className="inline-flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-medium text-success transition-colors hover:bg-success/15 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCcw className={`h-4 w-4 ${syncState === "syncing" ? "animate-spin" : ""}`} />
+            Sync Zerodha
+          </button>
+        </div>
       </div>
 
-      <div className="px-8 py-6 space-y-6">
-        {/* Summary */}
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-          {[
-            {
-              label: "Portfolio P&L",
-              value: `${totalPnlPct >= 0 ? "+" : ""}${totalPnlPct.toFixed(1)}%`,
-              cls: totalPnlPct >= 0 ? "text-success" : "text-destructive",
-              sub: `${PORTFOLIO.length} positions tracked`,
-            },
-            { label: "Thesis Intact", value: intactCount, cls: "text-success", sub: "No adverse events" },
-            { label: "At Risk", value: atRiskCount, cls: "text-warning", sub: "Monitor closely" },
-            { label: "Thesis Broken", value: brokenCount, cls: "text-destructive", sub: "Exit or reassess" },
-          ].map((s) => (
-            <div
-              key={s.label}
-              className="p-5 rounded-xl border border-border bg-card/40 flex flex-col gap-2"
-            >
-              <span className="text-xs text-muted-foreground uppercase tracking-widest">
-                {s.label}
-              </span>
-              <span className={`text-3xl font-bold font-mono ${s.cls}`}>{s.value}</span>
-              <span className="text-xs text-muted-foreground">{s.sub}</span>
-            </div>
+      <div className="space-y-6 px-8 py-6">
+        {message && (
+          <div
+            className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
+              syncState === "error"
+                ? "border-destructive/30 bg-destructive/10 text-destructive"
+                : "border-success/30 bg-success/10 text-success"
+            }`}
+          >
+            {syncState === "error" ? <AlertTriangle className="mt-0.5 h-4 w-4" /> : <CheckCircle2 className="mt-0.5 h-4 w-4" />}
+            <span>{message}</span>
+          </div>
+        )}
+
+        <div className="grid gap-4 xl:grid-cols-3">
+          {CONNECTORS.map((connector) => (
+            <ConnectorCard
+              key={connector.broker}
+              broker={connector}
+              connected={connectedBrokers.has(connector.broker)}
+              disabled={syncState === "syncing"}
+              onConnect={() => {
+                if (connector.broker === "Zerodha") void connectZerodha();
+                else setSelectedImportBroker(connector.broker);
+              }}
+            />
           ))}
         </div>
 
-        {/* Thesis health bar */}
-        <div className="rounded-xl border border-border bg-card/40 p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold text-sm text-foreground">Thesis Health Breakdown</h3>
-            <span className="text-xs text-muted-foreground">{PORTFOLIO.length} total positions</span>
-          </div>
-          <div className="h-4 rounded-full overflow-hidden flex">
-            <div
-              className="bg-success transition-all"
-              style={{ width: `${(intactCount / PORTFOLIO.length) * 100}%` }}
+        <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+          <AnalysisPanel holdings={holdings} />
+
+          <div className="rounded-lg border border-border bg-card/40 p-5">
+            <div className="mb-4 flex items-center gap-2">
+              <CircleDollarSign className="h-4 w-4 text-success" />
+              <h2 className="text-sm font-semibold text-foreground">Import Holdings</h2>
+            </div>
+            <div className="mb-3 flex gap-2">
+              {(["Groww", "INDmoney"] as const).map((broker) => (
+                <button
+                  key={broker}
+                  onClick={() => setSelectedImportBroker(broker)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                    selectedImportBroker === broker
+                      ? "border-success/30 bg-success/10 text-success"
+                      : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {broker}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={importText}
+              onChange={(event) => setImportText(event.target.value)}
+              placeholder="TICKER, QTY, AVG_PRICE, LTP, SECTOR"
+              className="h-32 w-full resize-none rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-success/40"
             />
-            <div
-              className="bg-warning transition-all"
-              style={{ width: `${(atRiskCount / PORTFOLIO.length) * 100}%` }}
-            />
-            <div
-              className="bg-destructive transition-all"
-              style={{ width: `${(brokenCount / PORTFOLIO.length) * 100}%` }}
-            />
-          </div>
-          <div className="flex gap-4 mt-2">
-            {[
-              { label: `Intact (${intactCount})`, cls: "bg-success" },
-              { label: `At-Risk (${atRiskCount})`, cls: "bg-warning" },
-              { label: `Broken (${brokenCount})`, cls: "bg-destructive" },
-            ].map((l) => (
-              <div key={l.label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className={`w-2 h-2 rounded-full ${l.cls}`} />
-                {l.label}
-              </div>
-            ))}
+            <button
+              onClick={importHoldings}
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/50"
+            >
+              <Upload className="h-4 w-4" />
+              Import {selectedImportBroker}
+            </button>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+              Expected order: ticker, quantity, average price, last traded price, optional sector.
+            </p>
           </div>
         </div>
 
-        {/* Filter */}
-        <div className="flex gap-2">
-          {(["All", "intact", "at-risk", "broken"] as const).map((f) => (
+        <div className="flex flex-wrap gap-2">
+          {(["All", "intact", "at-risk", "broken", "unmapped"] as const).map((filter) => (
             <button
-              key={f}
-              onClick={() => setFilterStatus(f)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors capitalize ${
-                filterStatus === f
-                  ? "bg-success/10 text-success border border-success/30"
-                  : "bg-muted/30 text-muted-foreground border border-border hover:text-foreground hover:bg-muted/50"
+              key={filter}
+              onClick={() => setFilterStatus(filter)}
+              className={`rounded-lg border px-4 py-1.5 text-sm font-medium capitalize transition-colors ${
+                filterStatus === filter
+                  ? "border-success/30 bg-success/10 text-success"
+                  : "border-border bg-muted/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               }`}
             >
-              {f === "All" ? "All" : STATUS_CONFIG[f as ThesisStatus].label}
+              {filter === "All"
+                ? `All (${holdings.length})`
+                : filter === "unmapped"
+                  ? `Unmapped (${thesisStatusCounts.unmapped})`
+                  : `${STATUS_CONFIG[filter].label} (${thesisStatusCounts[filter]})`}
             </button>
           ))}
         </div>
 
-        {/* Portfolio cards */}
         <div className="space-y-3">
-          {filtered.map((stock) => (
-            <PortfolioCard
-              key={stock.ticker}
-              stock={stock}
-              expanded={expandedTicker === stock.ticker}
-              onToggle={() =>
-                setExpandedTicker(expandedTicker === stock.ticker ? null : stock.ticker)
-              }
+          <div className="grid grid-cols-[minmax(96px,0.8fr)_minmax(140px,1.4fr)_minmax(110px,0.7fr)_minmax(120px,0.8fr)_minmax(86px,0.6fr)_32px] gap-4 px-4 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            <span>Ticker</span>
+            <span>Name</span>
+            <span>Qty</span>
+            <span>Value</span>
+            <span>P&L</span>
+            <span />
+          </div>
+          {filtered.map((holding) => (
+            <HoldingRow
+              key={`${holding.broker}-${holding.ticker}`}
+              holding={holding}
+              expanded={expandedTicker === `${holding.broker}-${holding.ticker}`}
+              onToggle={() => {
+                const key = `${holding.broker}-${holding.ticker}`;
+                setExpandedTicker(expandedTicker === key ? null : key);
+              }}
             />
           ))}
-        </div>
-
-        {/* Credibility alerts */}
-        <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-5">
-          <h3 className="font-semibold text-sm text-foreground mb-4 flex items-center gap-2">
-            <XCircle className="w-4 h-4 text-destructive" />
-            Credibility Discounts Flagged
-          </h3>
-          <div className="space-y-4">
-            <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4">
-              <div className="flex items-start justify-between mb-2">
-                <span className="font-mono font-semibold text-sm text-foreground">ZOMATO</span>
-                <span className="text-xs font-mono border border-destructive/30 bg-destructive/10 text-destructive px-2 py-0.5 rounded">
-                  CREDIBILITY DISCOUNT
-                </span>
-              </div>
-              <div className="grid md:grid-cols-2 gap-3 text-xs font-mono">
-                <div className="bg-muted/30 rounded p-3 border border-border">
-                  <div className="text-muted-foreground mb-1">Q1 FY25 Earnings Call</div>
-                  <div className="text-success">"We have no plans to dilute equity. Our cash position is strong enough to fund Blinkit expansion."</div>
-                </div>
-                <div className="bg-muted/30 rounded p-3 border border-border">
-                  <div className="text-muted-foreground mb-1">Today · NSE Exchange Filing</div>
-                  <div className="text-destructive">"Board approves ₹2,500 Cr QIP at ₹185/share. Proceeds for business development."</div>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground mt-3">
-                Action: Apply credibility discount to P/E multiple. Reduce target from ₹220 to ₹195. EPS dilution ~3.5%.
-              </p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

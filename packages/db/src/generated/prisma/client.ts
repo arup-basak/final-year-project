@@ -76,3 +76,28 @@ export type Entity = Prisma.EntityModel
  * 
  */
 export type EntityRelation = Prisma.EntityRelationModel
+/**
+ * Model MacroIndicator
+ * 
+ */
+export type MacroIndicator = Prisma.MacroIndicatorModel
+/**
+ * Model MacroObservation
+ * 
+ */
+export type MacroObservation = Prisma.MacroObservationModel
+/**
+ * Model MacroImpactRule
+ * 
+ */
+export type MacroImpactRule = Prisma.MacroImpactRuleModel
+/**
+ * Model MacroPropagationChain
+ * 
+ */
+export type MacroPropagationChain = Prisma.MacroPropagationChainModel
+/**
+ * Model MacroSignal
+ * 
+ */
+export type MacroSignal = Prisma.MacroSignalModel
