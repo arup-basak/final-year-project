@@ -1,0 +1,6 @@
+trading_symbol,isin,quantity,average_price,last_price,pledge_quantity,demat_locked_quantity,groww_locked_quantity
+RELIANCE,INE002A01018,10,2450.50,2612.75,0,0,0
+TCS,INE467B01029,5,3620.00,3745.10,0,0,0
+INFY,INE009A01021,15,1480.25,1512.60,0,0,0
+HDFCBANK,INE040A01034,20,1550.00,1601.35,0,0,0
+ITC,INE154A01025,50,410.75,428.90,0,0,0

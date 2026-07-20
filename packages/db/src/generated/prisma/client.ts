@@ -87,17 +87,7 @@ export type MacroIndicator = Prisma.MacroIndicatorModel
  */
 export type MacroObservation = Prisma.MacroObservationModel
 /**
- * Model MacroImpactRule
+ * Model ThesisNote
  * 
  */
-export type MacroImpactRule = Prisma.MacroImpactRuleModel
-/**
- * Model MacroPropagationChain
- * 
- */
-export type MacroPropagationChain = Prisma.MacroPropagationChainModel
-/**
- * Model MacroSignal
- * 
- */
-export type MacroSignal = Prisma.MacroSignalModel
+export type ThesisNote = Prisma.ThesisNoteModel

@@ -2,7 +2,7 @@
 
 import { forwardRef, useRef, useState } from "react";
 import { Download, FileCode2, FileDown, FileText, ImageIcon, Loader2, X } from "lucide-react";
-import type { ResearchQuery } from "@/lib/mock-data";
+import type { ResearchQuery } from "@/lib/types";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 

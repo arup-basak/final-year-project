@@ -212,7 +212,10 @@ model EntityRelation {
 }
 
 // ===========================================================================
-// Macro Monitor — curated macro state, impact rules, and active signals
+// Macro Monitor — indicator catalog + live observations. Sector impact,
+// propagation chains, and alerts are NOT stored — they're computed at
+// request time from these observations plus the causal knowledge graph
+// (Entity/EntityRelation above). See apps/web/lib/macro-engine.ts.
 // ===========================================================================
 
 model MacroIndicator {
@@ -251,46 +254,32 @@ model MacroObservation {
   @@schema("default")
 }
 
-model MacroImpactRule {
-  id        String   @id
-  factor    String
-  sector    String
-  impact    String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+// ===========================================================================
+// Portfolio — manual thesis notes layered on top of live broker holdings
+// (holdings themselves are never stored; fetched live from Zerodha)
+// ===========================================================================
 
-  @@unique([factor, sector], map: "macro_impact_rules_factor_sector_key")
-  @@index([factor], map: "macro_impact_rules_factor_idx")
-  @@map("macro_impact_rules")
+enum ThesisStatus {
+  intact
+  at_risk
+  broken
+
   @@schema("default")
 }
 
-model MacroPropagationChain {
-  id        String   @id
-  trigger   String
-  severity  String
-  steps     Json
-  active    Boolean  @default(true)
-  sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+model ThesisNote {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticker        String       @unique
+  sector        String?
+  thesis        String
+  thesisBullets String[]     @default([]) @map("thesis_bullets")
+  targetPrice   Decimal      @map("target_price") @db.Decimal(12, 2)
+  status        ThesisStatus @default(intact)
+  statusReason  String       @map("status_reason")
+  thesisDate    DateTime     @map("thesis_date") @db.Date
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
 
-  @@index([active, sortOrder], map: "macro_propagation_chains_active_order_idx")
-  @@map("macro_propagation_chains")
-  @@schema("default")
-}
-
-model MacroSignal {
-  id        String   @id
-  title     String
-  severity  String
-  summary   String
-  tickers   String[] @default([])
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  @@index([active, severity], map: "macro_signals_active_severity_idx")
-  @@map("macro_signals")
+  @@map("thesis_notes")
   @@schema("default")
 }

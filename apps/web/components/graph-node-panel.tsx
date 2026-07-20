@@ -2,7 +2,7 @@
 
 import { X, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 import { NODE_COLORS, EDGE_COLORS } from "./entity-relationship-graph";
-import type { GraphNode, GraphEdge } from "@/lib/mock-data";
+import type { GraphNode, GraphEdge } from "@/lib/types";
 
 interface Props {
   node: GraphNode;

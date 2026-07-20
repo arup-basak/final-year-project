@@ -1,4 +1,4 @@
-import type { MacroIndicator, PropagationChain } from "./mock-data";
+import type { MacroIndicator, PropagationChain } from "./types";
 
 export type MacroSectorImpactRow = {
   factor: string;

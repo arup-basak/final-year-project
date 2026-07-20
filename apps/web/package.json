@@ -22,7 +22,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hotkeys-hook": "^5.3.3",
-    "react-ts-tradingview-widgets": "^1.2.8"
+    "react-ts-tradingview-widgets": "^1.2.8",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",

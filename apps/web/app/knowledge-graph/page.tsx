@@ -7,7 +7,7 @@ import { GraphControls, ALL_NODE_TYPES } from "@/components/graph-controls";
 import type { NodeType, EdgeKind } from "@/components/graph-controls";
 import { GraphNodePanel } from "@/components/graph-node-panel";
 import { useGraphData } from "@/hooks/use-graph-data";
-import type { GraphNode } from "@/lib/mock-data";
+import type { GraphNode } from "@/lib/types";
 
 const NODE_STYLE: Record<string, { fill: string; stroke: string; text: string }> = {
   commodity: { fill: "#78350f", stroke: "#f59e0b", text: "#fbbf24" },

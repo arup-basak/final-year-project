@@ -60,9 +60,7 @@ export const ModelName = {
   EntityRelation: 'EntityRelation',
   MacroIndicator: 'MacroIndicator',
   MacroObservation: 'MacroObservation',
-  MacroImpactRule: 'MacroImpactRule',
-  MacroPropagationChain: 'MacroPropagationChain',
-  MacroSignal: 'MacroSignal'
+  ThesisNote: 'ThesisNote'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -206,44 +204,21 @@ export const MacroObservationScalarFieldEnum = {
 export type MacroObservationScalarFieldEnum = (typeof MacroObservationScalarFieldEnum)[keyof typeof MacroObservationScalarFieldEnum]
 
 
-export const MacroImpactRuleScalarFieldEnum = {
+export const ThesisNoteScalarFieldEnum = {
   id: 'id',
-  factor: 'factor',
+  ticker: 'ticker',
   sector: 'sector',
-  impact: 'impact',
+  thesis: 'thesis',
+  thesisBullets: 'thesisBullets',
+  targetPrice: 'targetPrice',
+  status: 'status',
+  statusReason: 'statusReason',
+  thesisDate: 'thesisDate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
-export type MacroImpactRuleScalarFieldEnum = (typeof MacroImpactRuleScalarFieldEnum)[keyof typeof MacroImpactRuleScalarFieldEnum]
-
-
-export const MacroPropagationChainScalarFieldEnum = {
-  id: 'id',
-  trigger: 'trigger',
-  severity: 'severity',
-  steps: 'steps',
-  active: 'active',
-  sortOrder: 'sortOrder',
-  createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
-} as const
-
-export type MacroPropagationChainScalarFieldEnum = (typeof MacroPropagationChainScalarFieldEnum)[keyof typeof MacroPropagationChainScalarFieldEnum]
-
-
-export const MacroSignalScalarFieldEnum = {
-  id: 'id',
-  title: 'title',
-  severity: 'severity',
-  summary: 'summary',
-  tickers: 'tickers',
-  active: 'active',
-  createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
-} as const
-
-export type MacroSignalScalarFieldEnum = (typeof MacroSignalScalarFieldEnum)[keyof typeof MacroSignalScalarFieldEnum]
+export type ThesisNoteScalarFieldEnum = (typeof ThesisNoteScalarFieldEnum)[keyof typeof ThesisNoteScalarFieldEnum]
 
 
 export const SortOrder = {

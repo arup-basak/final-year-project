@@ -1,87 +1,61 @@
-# Sources
+Macro indicators (Nifty 50, crude, USD/INR, etc.)
 
-Where MarketMind's content comes from: live data feeds already wired into the
-pipeline, candidate feeds researched for the macro monitor, and the academic
-literature the design choices are grounded in.
+NSE / Yahoo Finance / EIA / GoldAPI / RBI
+        ↓ (live HTTP calls)
+apps/jobs/src/jobs/ingest-macro.ts
+        ↓ writes
+MacroObservation table (Postgres)
+        ↓ reads latest per indicator
+apps/web/app/api/macro/route.ts
+        ↓ fetch("/api/macro")
+Dashboard + Macro Monitor pages
+ingest-macro.ts isn't scheduled automatically — it only runs when something calls POST /jobs/ingest-macro on the Fastify server (apps/jobs/src/server.ts). Right now that's you, manually (or an external cron you set up, same as the RSS poller). Each run fetches fresh numbers and appends a new observation row; the API always serves whatever's most recent.
 
----
+Signal Feed (news headlines)
 
-## 1. Live data sources (wired into the codebase)
+RSS feeds / Finnhub
+        ↓
+apps/jobs/src/jobs/ingest-rss.ts (also cron-triggered)
+        ↓ writes
+Article table
+        ↓ reads + computes density/category on the fly
+apps/web/app/api/signals/route.ts
+        ↓
+Dashboard "Signal Feed" widget
+This is why it showed "No ingested articles yet" in the screenshot — no RSS poll has run in your dev DB yet. Same fix: trigger POST /jobs/poll-rss-sources.
 
-| Source | Feeds | Access | Wired in |
-| --- | --- | --- | --- |
-| Yahoo Finance RSS (`finance.yahoo.com/news/rssindex`) | Signal Feed / articles | Free, no key | `apps/jobs/src/scripts/seed-sources.ts` |
-| Reuters Business RSS | Signal Feed / articles | Free, no key | `apps/jobs/src/scripts/seed-sources.ts` |
-| CNBC Top News RSS | Signal Feed / articles | Free, no key | `apps/jobs/src/scripts/seed-sources.ts` |
-| MarketWatch Top Stories RSS | Signal Feed / articles | Free, no key | `apps/jobs/src/scripts/seed-sources.ts` |
-| Finnhub News API | Signal Feed / articles | Paid tier, rate-limited | `apps/jobs/src/scripts/seed-sources.ts` |
-| Wikidata SPARQL (`query.wikidata.org/sparql`) | Knowledge graph entities (companies, commodities, CEOs) | Free, no key | `packages/db/src/seed-kg.ts` |
-| Google Search grounding (via Gemini) | Research workspace evidence + citations | Paid (Gemini API) | `apps/api/src/graph/research.ts` |
-| Zerodha Kite Connect | Portfolio holdings | OAuth, paid developer app | `apps/web/app/api/broker/zerodha/` |
+Knowledge Graph
 
----
+Wikidata SPARQL + curated causal-edge list
+        ↓ (one-time/manual)
+packages/db/src/seed-kg.ts  (bun run seed-kg)
+        ↓ writes
+Entity / EntityRelation tables
+        ↓
+apps/web/app/api/graph/route.ts → useGraphData() hook
+This one's not a recurring job — it's a seed script you re-run when you want to refresh/expand the curated entity set.
 
-## 2. Candidate sources for the macro monitor (researched, not yet all wired)
+Portfolio
 
-The macro indicators (`packages/db/src/seed-macro.ts`) are currently seeded
-with fixed placeholder values. These are the real sources identified to
-replace them.
+Zerodha Kite Connect API (live, on-demand, never stored)
+        +
+ThesisNote table (you fill this in via the "+ Add thesis" form)
+        ↓ merged by ticker at request time
+apps/web/app/api/portfolio/route.ts
+        ↓
+Dashboard, Portfolio page, ticker drawer, stock page
+Holdings are always fetched fresh from Zerodha on each request — nothing about your positions is cached in the DB. Only the thesis text/target/status you type in is persisted.
 
-| Indicator | Recommended source | Access |
-| --- | --- | --- |
-| USD/INR | RBI Reference Rate Archive; Yahoo Finance `INR=X` | Free, HTML/unofficial JSON |
-| Brent Crude | EIA Open Data API | Free, key required |
-| Nifty 50 / Nifty Bank / India VIX | NSE `api/allIndices`; Yahoo Finance `^NSEI` `^NSEBANK` `^INDIAVIX` | Free, unofficial |
-| Gold (INR/10g) | GoldAPI.io | Free tier, key required (spot, not IBJA landed price) |
-| FII / DII net flows | NSE `api/fiidiiTradeReact`; NSDL FPI portal | Free, unofficial/scrape |
-| RBI Repo Rate / CRR | RBI Weekly Statistical Supplement | Free, scrape |
-| 10Y G-Sec yield | FBIL (7-day lag); FRED `INDIRLTLT01STM` (monthly) | Free |
-| System liquidity (LAF) | RBI daily Money Market Operations press releases | Free, scrape only |
-| Palm oil (Bursa Malaysia) | No free feed found — Barchart/Refinitiv paid only | Paid |
-| HRC steel (India) | SteelMint/BigMint — paid only | Paid |
+Research
 
----
+Your question
+        ↓ POST
+apps/api (Hono service, port 3002)
+        ↓ Gemini grounded search (live Google Search) → structured causal analysis
+Returned directly to the browser (not stored server-side; only your local conversation history is saved in localStorage)
+The one manual step you actually need to run for the dashboard to look "alive" right now:
 
-## 3. Research literature
 
-### Financial knowledge graphs
-- [FinDKG: Financial Dynamic Knowledge Graph](https://xiaohui-victor-li.github.io/FinDKG/)
-- [FinKario: Event-Enhanced Automated Construction of Financial Knowledge Graph](https://arxiv.org/pdf/2508.00961)
-- [FinReflectKG: Agentic Construction and Evaluation of Financial Knowledge Graphs](https://arxiv.org/pdf/2508.17906)
-
-### Causal graphs and event propagation
-- [CausalStock: Deep End-to-end Causal Discovery for News-driven Stock Movement Prediction (NeurIPS 2024)](https://arxiv.org/html/2411.06391v1)
-- [Causal knowledge graph construction for enterprise innovation events](https://link.springer.com/article/10.1007/s44443-025-00086-3)
-- [Leveraging enterprise knowledge graph to infer web events' influences via self-supervised learning](https://www.sciencedirect.com/science/article/abs/pii/S1570826822000142)
-- [WikiCausal: Corpus and Evaluation Framework for Causal Knowledge Graph Construction](https://arxiv.org/pdf/2409.00331)
-
-### Retrieval-augmented generation / grounding
-- [Retrieval-Augmented Generation for Large Language Models: A Survey](https://arxiv.org/abs/2312.10997)
-- [A Survey of Retrieval-Augmented Generation (RAG) for Large Language Models (IEEE)](https://ieeexplore.ieee.org/document/11300411/)
-
-### Structured / schema-constrained LLM output
-- [JSONSchemaBench: A Rigorous Benchmark of Structured Outputs for Language Models](https://arxiv.org/pdf/2501.10868)
-- [SLOT: Structuring the Output of Large Language Models](https://arxiv.org/pdf/2505.04016)
-
-### Entity linking / knowledge base grounding
-- [Entity Linking with Wikidata: A Systematic Literature Review (ACM Computing Surveys)](https://dl.acm.org/doi/10.1145/3795134)
-- [OpenTapioca: Lightweight Entity Linking for Wikidata](https://arxiv.org/pdf/1904.09131)
-
-### Deduplication and clustering of news
-- [Duplicate News Story Detection Revisited](https://link.springer.com/chapter/10.1007/978-3-642-45068-6_18)
-- [RevDet: Robust and Memory Efficient Event Detection and Tracking in Large News Feeds](https://arxiv.org/pdf/2103.04390)
-
-### Explainable AI in finance
-- [A comprehensive review on financial explainable AI (Artificial Intelligence Review, 2024)](https://link.springer.com/article/10.1007/s10462-024-11077-7)
-
-### Financial sentiment / NLP
-- Tetlock, P.C. (2007). *Giving Content to Investor Sentiment: The Role of Media in the Stock Market.* The Journal of Finance, 62(3). — foundational study linking media sentiment to stock market pressure.
-- [Sentiment correlation in financial news networks and associated market movements](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7862280/)
-
----
-
-## Notes on use
-
-- Section 1 lists sources currently exercised by the running pipeline — cite these when describing "what the prototype does."
-- Section 2 lists sources identified for the macro monitor but not yet all wired — cite these only as "designed/future work," not as live behavior.
-- Section 3 supports the *design choices* (knowledge graph modeling, causal edges, RAG grounding, schema validation, deduplication, sentiment) — not claims that MarketMind reproduces any specific paper's results.
+curl -X POST http://localhost:3003/jobs/ingest-macro
+curl -X POST http://localhost:3003/jobs/poll-rss-sources
+After that, refresh the dashboard and both the Macro Snapshot and S

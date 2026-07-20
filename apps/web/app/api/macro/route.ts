@@ -1,39 +1,22 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@repo/db";
-import { MACRO_INDICATORS, PROPAGATION, SECTOR_IMPACT } from "@/lib/mock-data";
-import type { MacroPayload, MacroSectorImpactRow } from "@/lib/macro";
+import type { MacroPayload } from "@/lib/macro";
+import { computeMacroIntelligence } from "@/lib/macro-engine";
 
 export const dynamic = "force-dynamic";
 
-const SECTORS = ["Banking", "FMCG", "Auto", "Paint", "IT", "Metals"] as const;
-
-function fallbackPayload(): MacroPayload {
+// Catalog seeded (bun run seed-macro) but no observations ingested yet
+// (bun run ingest-macro / POST /jobs/ingest-macro), or the DB is empty.
+// Honest empty state — never fabricated numbers.
+function emptyPayload(): MacroPayload {
   return {
-    regime: "risk_off",
+    regime: "neutral",
     generatedAt: new Date().toISOString(),
-    alerts: [
-      {
-        id: "fallback-risk-off",
-        title: "Risk-Off Environment Detected",
-        severity: "warning",
-        summary:
-          "Hawkish RBI stance + rising crude oil prices create a dual headwind. FII selling for 3rd consecutive session. System recommends elevated vigilance on rate-sensitive and import-dependent portfolio positions.",
-        tickers: ["ASIANPAINT", "MARUTI", "BAJAJFIN", "TATASTEEL"],
-      },
-    ],
-    indicators: MACRO_INDICATORS,
-    sectorImpact: SECTOR_IMPACT,
-    propagationChains: PROPAGATION.slice(0, 2),
-    rateTimeline: [
-      { month: "Feb '24", rate: 6.5 },
-      { month: "Apr '24", rate: 6.5 },
-      { month: "Jun '24", rate: 6.5 },
-      { month: "Aug '24", rate: 6.5 },
-      { month: "Oct '24", rate: 6.5 },
-      { month: "Dec '24", rate: 6.75 },
-      { month: "Feb '25", rate: 6.75 },
-      { month: "Today", rate: 6.75, current: true },
-    ],
+    alerts: [],
+    indicators: [],
+    sectorImpact: [],
+    propagationChains: [],
+    rateTimeline: [],
   };
 }
 
@@ -51,84 +34,40 @@ function toMonthLabel(date: Date): string {
   });
 }
 
-function buildSectorImpact(
-  rows: { factor: string; sector: string; impact: string }[],
-) {
-  const grouped = new Map<string, MacroSectorImpactRow>();
-
-  for (const row of rows) {
-    const existing =
-      grouped.get(row.factor) ??
-      ({
-        factor: row.factor,
-        banking: "~",
-        fmcg: "~",
-        auto: "~",
-        paint: "~",
-        it: "~",
-        metals: "~",
-      } satisfies MacroSectorImpactRow);
-
-    const key = row.sector.toLowerCase() as keyof Omit<
-      MacroSectorImpactRow,
-      "factor"
-    >;
-    if (SECTORS.some((sector) => sector.toLowerCase() === key)) {
-      existing[key] = row.impact;
-    }
-    grouped.set(row.factor, existing);
-  }
-
-  return Array.from(grouped.values());
-}
-
 export async function GET() {
   try {
-    const [indicators, impactRules, chains, signals, repoRate] =
-      await Promise.all([
-        prisma.macroIndicator.findMany({
-          orderBy: [{ category: "asc" }, { displayOrder: "asc" }],
-          include: {
-            observations: {
-              orderBy: { observedAt: "desc" },
-              take: 1,
-            },
+    const [indicators, repoRate] = await Promise.all([
+      prisma.macroIndicator.findMany({
+        orderBy: [{ category: "asc" }, { displayOrder: "asc" }],
+        include: {
+          observations: {
+            orderBy: { observedAt: "desc" },
+            take: 1,
           },
-        }),
-        prisma.macroImpactRule.findMany({
-          orderBy: [{ factor: "asc" }, { sector: "asc" }],
-        }),
-        prisma.macroPropagationChain.findMany({
-          where: { active: true },
-          orderBy: { sortOrder: "asc" },
-        }),
-        prisma.macroSignal.findMany({
-          where: { active: true },
-          orderBy: { updatedAt: "desc" },
-        }),
-        prisma.macroObservation.findMany({
-          where: { indicatorId: "repo_rate" },
-          orderBy: { observedAt: "asc" },
-          take: 8,
-        }),
-      ]);
+        },
+      }),
+      prisma.macroObservation.findMany({
+        where: { indicatorId: "repo_rate" },
+        orderBy: { observedAt: "asc" },
+        take: 8,
+      }),
+    ]);
 
-    if (!indicators.length || !impactRules.length || !signals.length) {
-      return NextResponse.json(fallbackPayload());
+    const hasObservations = indicators.some((i) => i.observations.length > 0);
+    if (!hasObservations) {
+      return NextResponse.json(emptyPayload());
     }
 
+    // Sector impact / propagation chains / alerts are computed fresh from
+    // live observations + the causal knowledge graph — see macro-engine.ts.
+    const intelligence = await computeMacroIntelligence(
+      indicators.map((i) => ({ id: i.id, label: i.label })),
+    );
+
     const payload: MacroPayload = {
-      regime: signals.some((signal) => /risk-off/i.test(signal.title))
-        ? "risk_off"
-        : "neutral",
+      regime: intelligence.regime,
       generatedAt: new Date().toISOString(),
-      alerts: signals.map((signal) => ({
-        id: signal.id,
-        title: signal.title,
-        severity: signal.severity,
-        summary: signal.summary,
-        tickers: signal.tickers,
-      })),
+      alerts: intelligence.alerts,
       indicators: indicators.flatMap((indicator) => {
         const latest = indicator.observations[0];
         if (!latest) return [];
@@ -147,17 +86,8 @@ export async function GET() {
           impactNote: indicator.impactNote,
         };
       }),
-      sectorImpact: buildSectorImpact(impactRules),
-      propagationChains: chains.map((chain, index) => ({
-        id: index + 1,
-        trigger: chain.trigger,
-        severity: chain.severity as "high" | "medium" | "low",
-        chain: chain.steps as {
-          degree: string;
-          node: string;
-          impact: string;
-        }[],
-      })),
+      sectorImpact: intelligence.sectorImpact,
+      propagationChains: intelligence.propagationChains,
       rateTimeline: repoRate.map((point, index) => ({
         month:
           index === repoRate.length - 1
@@ -168,14 +98,9 @@ export async function GET() {
       })),
     };
 
-    if (!payload.propagationChains.length)
-      payload.propagationChains = PROPAGATION.slice(0, 2);
-    if (!payload.rateTimeline.length)
-      payload.rateTimeline = fallbackPayload().rateTimeline;
-
     return NextResponse.json(payload);
   } catch (err) {
     console.error("[api/macro] DB error:", err);
-    return NextResponse.json(fallbackPayload());
+    return NextResponse.json(emptyPayload());
   }
 }

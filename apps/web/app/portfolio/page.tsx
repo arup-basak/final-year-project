@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -10,14 +11,22 @@ import {
   ChevronUp,
   CircleDollarSign,
   Link2,
+  Pencil,
   RefreshCcw,
   ShieldCheck,
   TrendingUp,
   Upload,
   XCircle,
 } from "lucide-react";
-import { PORTFOLIO, type ThesisStatus } from "@/lib/mock-data";
+import type { ThesisNote, ThesisStatus } from "@/lib/types";
 import { TickerBadge } from "@/components/ticker-badge";
+import { ThesisEditor } from "@/components/thesis-editor";
+
+async function fetchThesisNotes(): Promise<ThesisNote[]> {
+  const res = await fetch("/api/portfolio/thesis");
+  if (!res.ok) return [];
+  return res.json() as Promise<ThesisNote[]>;
+}
 
 type BrokerName = "Zerodha" | "Groww" | "INDmoney";
 
@@ -93,18 +102,6 @@ const CONNECTORS: {
   },
 ];
 
-const DEMO_IMPORTED_HOLDINGS: Holding[] = PORTFOLIO.map((stock, index) => ({
-  broker: index % 3 === 0 ? "Groww" : index % 3 === 1 ? "Zerodha" : "INDmoney",
-  ticker: stock.ticker,
-  name: stock.name,
-  sector: stock.sector,
-  quantity: [12, 8, 25, 40, 16, 6, 18, 30][index] ?? 10,
-  averagePrice: stock.bought,
-  lastPrice: stock.cmp,
-  pnl: (stock.cmp - stock.bought) * ([12, 8, 25, 40, 16, 6, 18, 30][index] ?? 10),
-  dayChangePct: [0.7, -0.5, 1.2, -2.1, 0.3, -0.8, 1.9, -0.2][index] ?? 0,
-}));
-
 function currency(value: number) {
   return value.toLocaleString("en-IN", {
     style: "currency",
@@ -121,15 +118,19 @@ function normaliseTicker(value: string) {
   return value.trim().toUpperCase().replace(".NS", "");
 }
 
-function matchThesis(holding: Holding) {
-  return PORTFOLIO.find((stock) => stock.ticker === holding.ticker);
+function matchThesis(holding: Holding, notesByTicker: Map<string, ThesisNote>) {
+  return notesByTicker.get(holding.ticker);
 }
 
-function deriveSector(ticker: string) {
-  return PORTFOLIO.find((stock) => stock.ticker === ticker)?.sector ?? "Unclassified";
+function deriveSector(ticker: string, notesByTicker: Map<string, ThesisNote>) {
+  return notesByTicker.get(ticker)?.sector ?? "Unclassified";
 }
 
-function parseImportedHoldings(text: string, broker: BrokerName): Holding[] {
+function parseImportedHoldings(
+  text: string,
+  broker: BrokerName,
+  notesByTicker: Map<string, ThesisNote>,
+): Holding[] {
   return text
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -145,11 +146,10 @@ function parseImportedHoldings(text: string, broker: BrokerName): Holding[] {
       const lastPrice = Number(cells[3] ?? cells[2] ?? 0);
       if (!ticker || !Number.isFinite(quantity) || quantity <= 0) return null;
 
-      const sector = cells[4] || deriveSector(ticker);
+      const sector = cells[4] || deriveSector(ticker, notesByTicker);
       return {
         broker,
         ticker,
-        name: PORTFOLIO.find((stock) => stock.ticker === ticker)?.name,
         sector,
         quantity,
         averagePrice,
@@ -206,7 +206,13 @@ function ConnectorCard({
   );
 }
 
-function AnalysisPanel({ holdings }: { holdings: Holding[] }) {
+function AnalysisPanel({
+  holdings,
+  notesByTicker,
+}: {
+  holdings: Holding[];
+  notesByTicker: Map<string, ThesisNote>;
+}) {
   const invested = holdings.reduce((sum, holding) => sum + holding.averagePrice * holding.quantity, 0);
   const current = holdings.reduce((sum, holding) => sum + holding.lastPrice * holding.quantity, 0);
   const pnl = current - invested;
@@ -221,8 +227,8 @@ function AnalysisPanel({ holdings }: { holdings: Holding[] }) {
   )[0];
   const thesisCounts = holdings.reduce(
     (acc, holding) => {
-      const thesis = matchThesis(holding);
-      if (!thesis) acc.unmapped += 1;
+      const thesis = matchThesis(holding, notesByTicker);
+      if (!thesis?.status) acc.unmapped += 1;
       else acc[thesis.status] += 1;
       return acc;
     },
@@ -317,12 +323,17 @@ function HoldingRow({
   holding,
   expanded,
   onToggle,
+  notesByTicker,
+  onThesisSaved,
 }: {
   holding: Holding;
   expanded: boolean;
   onToggle: () => void;
+  notesByTicker: Map<string, ThesisNote>;
+  onThesisSaved: () => void;
 }) {
-  const thesis = matchThesis(holding);
+  const [editingThesis, setEditingThesis] = useState(false);
+  const thesis = matchThesis(holding, notesByTicker);
   const currentValue = holding.lastPrice * holding.quantity;
   const invested = holding.averagePrice * holding.quantity;
   const returnPct = invested ? (holding.pnl / invested) * 100 : 0;
@@ -340,7 +351,7 @@ function HoldingRow({
           <div className="text-xs text-muted-foreground">{holding.broker}</div>
         </div>
         <div className="min-w-0">
-          <div className="truncate text-sm font-medium text-foreground">{holding.name ?? thesis?.name ?? holding.ticker}</div>
+          <div className="truncate text-sm font-medium text-foreground">{holding.name ?? holding.ticker}</div>
           <div className="truncate text-xs text-muted-foreground">{holding.sector}</div>
         </div>
         <div className="font-mono text-sm text-foreground">
@@ -365,24 +376,53 @@ function HoldingRow({
       {expanded && (
         <div className="grid gap-5 border-t border-border px-4 py-4 md:grid-cols-[1fr_0.8fr]">
           <div>
-            <h4 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Thesis Link
-            </h4>
-            {thesis ? (
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                Thesis Link
+              </h4>
+              {thesis && !editingThesis && (
+                <button
+                  onClick={() => setEditingThesis(true)}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <Pencil className="h-3 w-3" /> Edit
+                </button>
+              )}
+            </div>
+            {editingThesis ? (
+              <ThesisEditor
+                ticker={holding.ticker}
+                holding={thesis}
+                onDone={() => {
+                  setEditingThesis(false);
+                  onThesisSaved();
+                }}
+              />
+            ) : thesis ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className={`rounded border px-2 py-0.5 text-xs font-mono ${STATUS_CONFIG[thesis.status].cls}`}>
-                    {STATUS_CONFIG[thesis.status].label}
-                  </span>
+                  {thesis.status && (
+                    <span className={`rounded border px-2 py-0.5 text-xs font-mono ${STATUS_CONFIG[thesis.status].cls}`}>
+                      {STATUS_CONFIG[thesis.status].label}
+                    </span>
+                  )}
                   <span className="text-xs text-muted-foreground">Started {thesis.thesisDate}</span>
                 </div>
                 <p className="text-sm leading-relaxed text-foreground">{thesis.thesis}</p>
                 <p className="text-xs leading-relaxed text-muted-foreground">{thesis.statusReason}</p>
               </div>
             ) : (
-              <p className="text-sm text-warning">
-                No thesis mapped. Add this ticker to the thesis tracker before relying on automated health checks.
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-warning">
+                  No thesis mapped. Add one before relying on automated health checks.
+                </p>
+                <button
+                  onClick={() => setEditingThesis(true)}
+                  className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:border-success/40 transition-colors"
+                >
+                  + Add thesis
+                </button>
+              </div>
             )}
           </div>
 
@@ -406,13 +446,22 @@ function HoldingRow({
 }
 
 export default function PortfolioPage() {
-  const [holdings, setHoldings] = useState<Holding[]>(DEMO_IMPORTED_HOLDINGS);
+  const [holdings, setHoldings] = useState<Holding[]>([]);
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<ThesisStatus | "All" | "unmapped">("All");
   const [selectedImportBroker, setSelectedImportBroker] = useState<BrokerName>("Groww");
   const [importText, setImportText] = useState("");
   const [syncState, setSyncState] = useState<"idle" | "syncing" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
+
+  const { data: thesisNotes = [], refetch: refetchThesisNotes } = useQuery({
+    queryKey: ["portfolio-thesis-notes"],
+    queryFn: fetchThesisNotes,
+  });
+  const notesByTicker = useMemo(
+    () => new Map(thesisNotes.map((n) => [n.ticker, n])),
+    [thesisNotes],
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -435,7 +484,7 @@ export default function PortfolioPage() {
 
   const filtered = holdings.filter((holding) => {
     if (filterStatus === "All") return true;
-    const thesis = matchThesis(holding);
+    const thesis = matchThesis(holding, notesByTicker);
     if (filterStatus === "unmapped") return !thesis;
     return thesis?.status === filterStatus;
   });
@@ -467,8 +516,7 @@ export default function PortfolioPage() {
       ...current.filter((holding) => holding.broker !== "Zerodha"),
       ...payload.holdings.map((holding) => ({
         ...holding,
-        sector: holding.sector || deriveSector(holding.ticker),
-        name: holding.name ?? PORTFOLIO.find((stock) => stock.ticker === holding.ticker)?.name,
+        sector: holding.sector || deriveSector(holding.ticker, notesByTicker),
       })),
     ]);
     setSyncState("idle");
@@ -476,7 +524,7 @@ export default function PortfolioPage() {
   }
 
   function importHoldings() {
-    const parsed = parseImportedHoldings(importText, selectedImportBroker);
+    const parsed = parseImportedHoldings(importText, selectedImportBroker, notesByTicker);
     if (!parsed.length) {
       setMessage("Paste rows as ticker, quantity, average price, last price, sector.");
       return;
@@ -491,8 +539,8 @@ export default function PortfolioPage() {
 
   const thesisStatusCounts = holdings.reduce(
     (acc, holding) => {
-      const thesis = matchThesis(holding);
-      if (!thesis) acc.unmapped += 1;
+      const thesis = matchThesis(holding, notesByTicker);
+      if (!thesis?.status) acc.unmapped += 1;
       else acc[thesis.status] += 1;
       return acc;
     },
@@ -548,7 +596,7 @@ export default function PortfolioPage() {
         </div>
 
         <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-          <AnalysisPanel holdings={holdings} />
+          <AnalysisPanel holdings={holdings} notesByTicker={notesByTicker} />
 
           <div className="rounded-lg border border-border bg-card/40 p-5">
             <div className="mb-4 flex items-center gap-2">
@@ -627,6 +675,8 @@ export default function PortfolioPage() {
                 const key = `${holding.broker}-${holding.ticker}`;
                 setExpandedTicker(expandedTicker === key ? null : key);
               }}
+              notesByTicker={notesByTicker}
+              onThesisSaved={() => void refetchThesisNotes()}
             />
           ))}
         </div>

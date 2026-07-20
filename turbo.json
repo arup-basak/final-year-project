@@ -9,7 +9,9 @@
     "GEMINI_API_KEY",
     "GEMINI_MODEL",
     "ZERODHA_API_KEY",
-    "ZERODHA_API_SECRET"
+    "ZERODHA_API_SECRET",
+    "EIA_API_KEY",
+    "GOLDAPI_KEY"
   ],
   "tasks": {
     "build": {

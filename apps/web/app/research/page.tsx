@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   BarChart2,
@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   Globe2,
+  HardDrive,
   Loader2,
   Menu,
   MessageSquare,
@@ -21,13 +22,33 @@ import {
   Send,
   TrendingDown,
   TrendingUp,
+  Trash2,
   X,
 } from "lucide-react";
 import { useTickerDrawer } from "@/contexts/ticker-drawer";
 import { EntityRelationshipGraph } from "@/components/entity-relationship-graph";
-import { GRAPH_EDGES, GRAPH_NODES, PORTFOLIO, RESEARCH_QUERIES } from "@/lib/mock-data";
-import type { GraphEdge, GraphNode, ResearchQuery } from "@/lib/mock-data";
+import { useGraphData } from "@/hooks/use-graph-data";
+import type { GraphEdge, GraphNode, PortfolioHolding, ResearchQuery } from "@/lib/types";
 import { ExportDialog } from "@/components/research-export-dialog";
+
+// Plain example prompts for the sidebar — illustrative suggestions, not
+// fabricated results (real answers always come from the research backend).
+const EXAMPLE_QUERIES: string[] = [
+  "If Crude Oil hits $90/barrel, which Indian paint company loses the most margin?",
+  "What happens to banking NIMs if RBI hikes rates by a cumulative 50bps?",
+  "Which Indian companies benefit most from USD/INR depreciation to 85?",
+];
+
+type PortfolioResponse = {
+  connected: boolean;
+  holdings: PortfolioHolding[];
+};
+
+async function fetchPortfolio(): Promise<PortfolioResponse> {
+  const res = await fetch("/api/portfolio");
+  if (!res.ok) return { connected: false, holdings: [] };
+  return res.json() as Promise<PortfolioResponse>;
+}
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -62,20 +83,131 @@ async function fetchResearch(payload: QueryPayload): Promise<ResearchQuery> {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-const STORAGE_KEY = "research_history";
+const STORAGE_KEY = "marketmind.research.workspace.v1";
+const LEGACY_STORAGE_KEY = "research_history";
 
-function loadFromStorage(): ConversationEntry[] {
-  if (typeof window === "undefined") return [];
+type StoredConversationEntry = Omit<ConversationEntry, "timestamp"> & {
+  timestamp: string;
+};
+
+type StoredWorkspace = {
+  version: 1;
+  conversations: StoredConversationEntry[];
+  activeId: string | null;
+  compareId: string | null;
+  draft: string;
+};
+
+type ResearchWorkspace = Omit<StoredWorkspace, "conversations"> & {
+  conversations: ConversationEntry[];
+};
+
+const EMPTY_WORKSPACE: ResearchWorkspace = {
+  version: 1,
+  conversations: [],
+  activeId: null,
+  compareId: null,
+  draft: "",
+};
+
+function restoreConversations(value: unknown): ConversationEntry[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((candidate) => {
+    if (!candidate || typeof candidate !== "object") return [];
+    const entry = candidate as Partial<StoredConversationEntry>;
+    if (
+      typeof entry.id !== "string" ||
+      typeof entry.query !== "string" ||
+      !entry.result ||
+      typeof entry.result !== "object"
+    ) {
+      return [];
+    }
+
+    const timestamp = new Date(entry.timestamp ?? "");
+    const result = entry.result as ResearchQuery;
+
+    return [
+      {
+        id: entry.id,
+        query: entry.query,
+        timestamp: Number.isNaN(timestamp.getTime()) ? new Date() : timestamp,
+        result: {
+          ...result,
+          query: typeof result.query === "string" ? result.query : entry.query,
+          queryType: result.queryType ?? "domestic",
+          chain: Array.isArray(result.chain) ? result.chain : [],
+          affectedTickers: Array.isArray(result.affectedTickers) ? result.affectedTickers : [],
+          sources: Array.isArray(result.sources) ? result.sources : [],
+          relatedQueries: Array.isArray(result.relatedQueries) ? result.relatedQueries : [],
+          globalMarkets: Array.isArray(result.globalMarkets) ? result.globalMarkets : [],
+        },
+      },
+    ];
+  });
+}
+
+function loadWorkspace(): ResearchWorkspace {
+  if (typeof window === "undefined") return EMPTY_WORKSPACE;
+
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Array<
-      Omit<ConversationEntry, "timestamp"> & { timestamp: string }
-    >;
-    return parsed.map((e) => ({ ...e, timestamp: new Date(e.timestamp) }));
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current) {
+      const parsed = JSON.parse(current) as Partial<StoredWorkspace>;
+      const conversations = restoreConversations(parsed.conversations);
+      const ids = new Set(conversations.map((entry) => entry.id));
+      return {
+        version: 1,
+        conversations,
+        activeId:
+          typeof parsed.activeId === "string" && ids.has(parsed.activeId)
+            ? parsed.activeId
+            : (conversations.at(-1)?.id ?? null),
+        compareId: typeof parsed.compareId === "string" && ids.has(parsed.compareId) ? parsed.compareId : null,
+        draft: typeof parsed.draft === "string" ? parsed.draft : "",
+      };
+    }
+
+    // Migrate the original array-only format without dropping any saved result.
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const conversations = restoreConversations(JSON.parse(legacy));
+      return {
+        ...EMPTY_WORKSPACE,
+        conversations,
+        activeId: conversations.at(-1)?.id ?? null,
+      };
+    }
   } catch {
-    return [];
+    // A corrupt local value should not prevent the research page from loading.
   }
+
+  return EMPTY_WORKSPACE;
+}
+
+function saveWorkspace(workspace: ResearchWorkspace) {
+  const stored: StoredWorkspace = {
+    ...workspace,
+    conversations: workspace.conversations.map((entry) => ({
+      ...entry,
+      timestamp: entry.timestamp.toISOString(),
+    })),
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+  localStorage.removeItem(LEGACY_STORAGE_KEY);
+}
+
+function formatHistoryTimestamp(timestamp: Date) {
+  const today = new Date();
+  const isToday = timestamp.toDateString() === today.toDateString();
+  return isToday
+    ? timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : timestamp.toLocaleDateString([], {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
 }
 
 function parseMagnitudeMax(magnitude: string): number {
@@ -96,18 +228,21 @@ function getThesisAlignment(
 
 function extractSubgraph(
   chain: ResearchQuery["chain"],
-): { nodes: GraphNode[]; edges: GraphEdge[] } {
+  graphNodes: GraphNode[],
+  graphEdges: GraphEdge[],
+): {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+} {
   const entityWords = chain.flatMap((s) =>
     s.entity
       .toLowerCase()
       .split(/[\s,/(]+/)
       .filter((w) => w.length > 3),
   );
-  const matched = GRAPH_NODES.filter((n) =>
-    entityWords.some((w) => n.label.toLowerCase().includes(w)),
-  );
+  const matched = graphNodes.filter((n) => entityWords.some((w) => n.label.toLowerCase().includes(w)));
   const ids = new Set(matched.map((n) => n.id));
-  const edges = GRAPH_EDGES.filter((e) => ids.has(e.from) && ids.has(e.to));
+  const edges = graphEdges.filter((e) => ids.has(e.from) && ids.has(e.to));
   return { nodes: matched, edges };
 }
 
@@ -143,10 +278,8 @@ function ConfidenceGauge({ value }: { value: number }) {
   const circumference = 2 * Math.PI * radius;
   const targetDash = (pct / 100) * circumference;
   const [animatedDash, setAnimatedDash] = useState(0);
-  const colorClass =
-    pct >= 85 ? "stroke-success" : pct >= 60 ? "stroke-amber-400" : "stroke-destructive";
-  const textClass =
-    pct >= 85 ? "text-success" : pct >= 60 ? "text-amber-400" : "text-destructive";
+  const colorClass = pct >= 85 ? "stroke-success" : pct >= 60 ? "stroke-amber-400" : "stroke-destructive";
+  const textClass = pct >= 85 ? "text-success" : pct >= 60 ? "text-amber-400" : "text-destructive";
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => setAnimatedDash(targetDash));
@@ -167,13 +300,13 @@ function ConfidenceGauge({ value }: { value: number }) {
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference - animatedDash}
-          style={{ transition: "stroke-dashoffset 0.8s cubic-bezier(0.34,1.3,0.64,1)" }}
+          style={{
+            transition: "stroke-dashoffset 0.8s cubic-bezier(0.34,1.3,0.64,1)",
+          }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`font-mono font-bold text-sm leading-none ${textClass}`}>
-          {pct.toFixed(0)}%
-        </span>
+        <span className={`font-mono font-bold text-sm leading-none ${textClass}`}>{pct.toFixed(0)}%</span>
         <span className="text-[10px] text-muted-foreground mt-0.5">conf.</span>
       </div>
     </div>
@@ -206,16 +339,26 @@ function ResultPanel({
 }) {
   const { openTicker } = useTickerDrawer();
   const isIntl = result.queryType === "international";
-  const subgraph = extractSubgraph(result.chain);
+  const { data: graphData } = useGraphData();
+  const { data: portfolio } = useQuery({
+    queryKey: ["portfolio"],
+    queryFn: fetchPortfolio,
+    staleTime: 1000 * 60,
+  });
+  const holdings = portfolio?.holdings ?? [];
+  const subgraph = extractSubgraph(result.chain, graphData?.nodes ?? [], graphData?.edges ?? []);
 
   const heldTickers = result.affectedTickers
-    .map((t) => ({ ticker: t, holding: PORTFOLIO.find((p) => p.ticker === t.ticker) }))
+    .map((t) => ({
+      ticker: t,
+      holding: holdings.find((p) => p.ticker === t.ticker && p.status !== undefined),
+    }))
     .filter(
       (
         x,
       ): x is {
         ticker: (typeof result.affectedTickers)[number];
-        holding: (typeof PORTFOLIO)[number];
+        holding: PortfolioHolding & { status: NonNullable<PortfolioHolding["status"]> };
       } => x.holding !== undefined,
     );
 
@@ -232,17 +375,7 @@ function ResultPanel({
   };
 
   const widgetOrder: WidgetId[] = isIntl
-    ? [
-        "india-exposure",
-        "summary",
-        "global-markets",
-        "chain",
-        "tickers",
-        "portfolio",
-        "graph",
-        "sources",
-        "followups",
-      ]
+    ? ["india-exposure", "summary", "global-markets", "chain", "tickers", "portfolio", "graph", "sources", "followups"]
     : ["summary", "chain", "tickers", "portfolio", "graph", "sources", "followups"];
 
   function renderWidget(id: WidgetId, idx: number): React.ReactNode {
@@ -253,13 +386,15 @@ function ResultPanel({
         const exp = result.indiaExposure!;
         const style = EXPOSURE_STYLES[exp.level];
         return (
-          <div key="india-exposure" className={`rounded-xl border p-4 flex items-start gap-3 ${style} ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="india-exposure"
+            className={`rounded-xl border p-4 flex items-start gap-3 ${style} ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             <Globe2 className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <span className="text-xs font-mono uppercase tracking-widest opacity-70">
-                  India Exposure
-                </span>
+                <span className="text-xs font-mono uppercase tracking-widest opacity-70">India Exposure</span>
                 <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full border ${style}`}>
                   {exp.level}
                 </span>
@@ -272,7 +407,11 @@ function ResultPanel({
 
       case "summary":
         return (
-          <div key="summary" className={`rounded-xl border border-success/20 bg-success/5 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="summary"
+            className={`rounded-xl border border-success/20 bg-success/5 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             {label && (
               <span
                 className={`text-xs font-mono px-2 py-0.5 rounded-full border mb-3 inline-block ${
@@ -308,7 +447,11 @@ function ResultPanel({
 
       case "global-markets":
         return (
-          <div key="global-markets" className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="global-markets"
+            className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             <h3 className="font-semibold text-sm text-foreground mb-3 flex items-center gap-2">
               <Globe2 className="w-4 h-4 text-muted-foreground" />
               Global Market Impact
@@ -348,7 +491,11 @@ function ResultPanel({
 
       case "chain":
         return (
-          <div key="chain" className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="chain"
+            className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             <h3 className="font-semibold text-sm text-foreground mb-4">
               {isIntl ? "India Transmission Chain" : "Causal Propagation Chain"}
             </h3>
@@ -389,20 +536,24 @@ function ResultPanel({
 
       case "tickers":
         return (
-          <div key="tickers" className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
-            <h3 className="font-semibold text-sm text-foreground mb-4">
-              Affected Stocks · Estimated Impact
-            </h3>
+          <div
+            key="tickers"
+            className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
+            <h3 className="font-semibold text-sm text-foreground mb-4">Affected Stocks · Estimated Impact</h3>
             <div className="space-y-3">
               {result.affectedTickers.map((t, tickerIdx) => {
-                const holding = PORTFOLIO.find((p) => p.ticker === t.ticker);
+                const holding = holdings.find((p) => p.ticker === t.ticker && p.status !== undefined);
                 return (
                   <button
                     key={t.ticker}
                     type="button"
                     onClick={() => openTicker(t.ticker)}
                     className="w-full flex items-center gap-2 sm:gap-3 group rounded-lg px-2 py-1.5 -mx-2 hover:bg-muted/20 transition-colors text-left animate-in fade-in-0 slide-in-from-bottom-1 duration-350"
-                    style={{ animationDelay: `${idx * 65 + 80 + tickerIdx * 55}ms` }}
+                    style={{
+                      animationDelay: `${idx * 65 + 80 + tickerIdx * 55}ms`,
+                    }}
                   >
                     <div className="flex items-center gap-1.5 w-28 sm:w-44 shrink-0 flex-wrap">
                       <span className="font-mono font-bold text-sm text-foreground group-hover:text-success transition-colors">
@@ -453,20 +604,24 @@ function ResultPanel({
               })}
             </div>
             <p className="text-xs text-muted-foreground mt-4">
-              * Estimated price movement range based on historical factor sensitivity. Not financial
-              advice.
+              * Estimated price movement range based on historical factor sensitivity. Not financial advice.
             </p>
           </div>
         );
 
       case "portfolio":
         return (
-          <div key="portfolio" className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="portfolio"
+            className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             <h3 className="font-semibold text-sm text-foreground mb-3 flex items-center gap-2">
               <Briefcase className="w-4 h-4 text-muted-foreground" />
               Portfolio Impact ·{" "}
               <span className="font-normal text-muted-foreground">
-                {heldTickers.length} holding{heldTickers.length !== 1 ? "s" : ""} affected
+                {heldTickers.length} holding
+                {heldTickers.length !== 1 ? "s" : ""} affected
               </span>
             </h3>
             <div className="space-y-3">
@@ -478,7 +633,9 @@ function ResultPanel({
                     type="button"
                     onClick={() => openTicker(t.ticker)}
                     className={`w-full rounded-lg border p-3 text-left group hover:brightness-110 transition-all animate-in fade-in-0 slide-in-from-bottom-1 duration-350 ${ALIGNMENT_STYLES[alignment]}`}
-                    style={{ animationDelay: `${idx * 65 + 80 + holdingIdx * 70}ms` }}
+                    style={{
+                      animationDelay: `${idx * 65 + 80 + holdingIdx * 70}ms`,
+                    }}
                   >
                     <div className="flex items-start justify-between mb-1.5 gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
@@ -515,7 +672,11 @@ function ResultPanel({
 
       case "graph":
         return (
-          <div key="graph" className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="graph"
+            className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             <h3 className="font-semibold text-sm text-foreground mb-1 flex items-center gap-2 flex-wrap">
               <Network className="w-4 h-4 text-muted-foreground" />
               Knowledge Graph · Matched Entities
@@ -550,7 +711,11 @@ function ResultPanel({
 
       case "sources":
         return (
-          <div key="sources" className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="sources"
+            className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             <h3 className="font-semibold text-sm text-foreground mb-3 flex items-center gap-2">
               <ExternalLink className="w-4 h-4 text-muted-foreground" />
               Grounding Sources
@@ -569,6 +734,15 @@ function ResultPanel({
                     href={src.uri}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(e) => {
+                      // Force a fresh tab every click — some browsers reuse an
+                      // existing tab for a repeated target="_blank" + href pair.
+                      // Leave modified clicks (middle-click, ctrl/cmd+click) to
+                      // native anchor behavior so background-tab UX still works.
+                      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                      e.preventDefault();
+                      window.open(src.uri, `_blank_${Date.now()}_${i}`, "noopener,noreferrer");
+                    }}
                     className="flex items-start gap-3 px-3 py-2.5 rounded-lg border border-border bg-muted/10 hover:bg-muted/20 hover:border-success/20 transition-colors group animate-in fade-in-0 slide-in-from-bottom-1 duration-350"
                     style={{ animationDelay: `${idx * 65 + 80 + i * 60}ms` }}
                   >
@@ -579,9 +753,7 @@ function ResultPanel({
                       <p className="text-xs font-medium text-foreground leading-snug line-clamp-2 group-hover:text-success transition-colors">
                         {src.title}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5 font-mono truncate">
-                        {domain}
-                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5 font-mono truncate">{domain}</p>
                     </div>
                   </a>
                 );
@@ -592,7 +764,11 @@ function ResultPanel({
 
       case "followups":
         return (
-          <div key="followups" className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`} style={{ animationDelay: `${idx * 65}ms` }}>
+          <div
+            key="followups"
+            className={`rounded-xl border border-border bg-card/40 p-4 sm:p-5 ${WIDGET_ANIM}`}
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
             <h3 className="font-semibold text-sm text-foreground mb-3 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-muted-foreground" />
               Follow-up Questions
@@ -621,9 +797,7 @@ function ResultPanel({
         <div className="w-6 h-6 rounded-full bg-muted/30 border border-border flex items-center justify-center shrink-0 mt-0.5">
           <Search className="w-3 h-3 text-muted-foreground" />
         </div>
-        <p className="text-sm text-muted-foreground leading-relaxed italic">
-          &ldquo;{result.query}&rdquo;
-        </p>
+        <p className="text-sm text-muted-foreground leading-relaxed italic">&ldquo;{result.query}&rdquo;</p>
       </div>
       {widgetOrder.map((id, widgetIdx) => renderWidget(id, widgetIdx))}
     </div>
@@ -637,9 +811,12 @@ function ResearchSidebar({
   activeId,
   compareId,
   isPending,
+  storageError,
   onSetActive,
   onToggleCompare,
-  onClearSession,
+  onStartNew,
+  onDeleteEntry,
+  onClearHistory,
   onSubmitQuery,
   onClose,
 }: {
@@ -647,9 +824,12 @@ function ResearchSidebar({
   activeId: string | null;
   compareId: string | null;
   isPending: boolean;
+  storageError: string | null;
   onSetActive: (id: string) => void;
   onToggleCompare: (id: string) => void;
-  onClearSession: () => void;
+  onStartNew: () => void;
+  onDeleteEntry: (id: string) => void;
+  onClearHistory: () => void;
   onSubmitQuery: (q: string) => void;
   onClose?: () => void;
 }) {
@@ -658,9 +838,7 @@ function ResearchSidebar({
       <div className="px-4 pt-5 pb-3 border-b border-border shrink-0 flex items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-foreground">Research Terminal</p>
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">
-            Causal inference · Indian markets
-          </p>
+          <p className="text-xs text-muted-foreground mt-0.5 truncate">Causal inference · Indian markets</p>
         </div>
         {onClose && (
           <button
@@ -674,7 +852,7 @@ function ResearchSidebar({
 
       <div className="px-3 pt-3 shrink-0">
         <button
-          onClick={onClearSession}
+          onClick={onStartNew}
           className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm bg-success/10 text-success border border-success/20 hover:bg-success/20 transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -685,12 +863,24 @@ function ResearchSidebar({
       <div className="flex-1 overflow-y-auto min-h-0 px-3 py-3 space-y-4">
         {conversations.length > 0 && (
           <div>
-            <p className="text-xs text-muted-foreground uppercase tracking-widest px-1 mb-2">
-              History
-            </p>
+            <div className="flex items-center justify-between gap-2 px-1 mb-2">
+              <p className="text-xs text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                <HardDrive className="w-3 h-3" />
+                Local History
+              </p>
+              <button
+                type="button"
+                onClick={onClearHistory}
+                title="Clear all local history"
+                aria-label="Clear all local history"
+                className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            </div>
             <div className="space-y-1">
-              {conversations.map((conv) => (
-                <div key={conv.id} className="flex items-start gap-1">
+              {[...conversations].reverse().map((conv) => (
+                <div key={conv.id} className="group flex items-start gap-1">
                   <button
                     onClick={() => {
                       onSetActive(conv.id);
@@ -708,49 +898,63 @@ function ResearchSidebar({
                       )}
                       <p className="font-medium leading-snug line-clamp-2">{conv.query}</p>
                     </div>
-                    <p className="opacity-50 font-mono">
-                      {conv.timestamp.toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
+                    <p className="opacity-50 font-mono">{formatHistoryTimestamp(conv.timestamp)}</p>
                   </button>
-                  <button
-                    onClick={() => onToggleCompare(conv.id)}
-                    disabled={conv.id === activeId}
-                    title={compareId === conv.id ? "Remove comparison" : "Compare"}
-                    className={`shrink-0 p-1.5 mt-0.5 rounded-md transition-colors disabled:opacity-20 disabled:cursor-not-allowed ${
-                      compareId === conv.id
-                        ? "bg-blue-500/20 text-blue-400 border border-blue-500/30"
-                        : "text-muted-foreground hover:text-foreground hover:bg-accent border border-transparent"
-                    }`}
-                  >
-                    <Columns className="w-3 h-3" />
-                  </button>
+                  <div className="shrink-0 mt-0.5 flex flex-col gap-0.5">
+                    <button
+                      onClick={() => onToggleCompare(conv.id)}
+                      disabled={conv.id === activeId}
+                      title={compareId === conv.id ? "Remove comparison" : "Compare"}
+                      aria-label={compareId === conv.id ? "Remove comparison" : "Compare analysis"}
+                      className={`p-1.5 rounded-md transition-colors disabled:opacity-20 disabled:cursor-not-allowed ${
+                        compareId === conv.id
+                          ? "bg-blue-500/20 text-blue-400 border border-blue-500/30"
+                          : "text-muted-foreground hover:text-foreground hover:bg-accent border border-transparent"
+                      }`}
+                    >
+                      <Columns className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteEntry(conv.id)}
+                      title="Delete from local history"
+                      aria-label={`Delete ${conv.query} from local history`}
+                      className="p-1.5 rounded-md text-muted-foreground opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-destructive hover:bg-destructive/10 transition-all"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
+            <p
+              className={`text-[10px] mt-2 px-1 flex items-center gap-1.5 ${
+                storageError ? "text-destructive" : "text-muted-foreground"
+              }`}
+            >
+              <HardDrive className="w-3 h-3 shrink-0" />
+              {storageError ?? "Full analyses are stored only in this browser."}
+            </p>
           </div>
         )}
 
         <div>
           <p className="text-xs text-muted-foreground uppercase tracking-widest px-1 mb-2 flex items-center gap-1.5">
             <BookOpen className="w-3 h-3" />
-            Saved Queries
+            Example Queries
           </p>
           <div className="space-y-1">
-            {RESEARCH_QUERIES.map((q) => (
+            {EXAMPLE_QUERIES.map((q) => (
               <button
-                key={q.id}
+                key={q}
                 onClick={() => {
-                  onSubmitQuery(q.query);
+                  onSubmitQuery(q);
                   onClose?.();
                 }}
                 disabled={isPending}
                 className="w-full text-left px-3 py-2.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors border border-transparent hover:border-border disabled:opacity-40"
               >
-                <p className="leading-snug line-clamp-2">{q.query}</p>
-                <p className="font-mono opacity-50 mt-1">{q.primaryEntity}</p>
+                <p className="leading-snug line-clamp-2">{q}</p>
               </button>
             ))}
           </div>
@@ -763,23 +967,52 @@ function ResearchSidebar({
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
 export default function ResearchPage() {
-  const [conversations, setConversations] = useState<ConversationEntry[]>(() => loadFromStorage());
-  const [activeId, setActiveId] = useState<string | null>(() => {
-    const stored = loadFromStorage();
-    return stored[stored.length - 1]?.id ?? null;
-  });
+  const [conversations, setConversations] = useState<ConversationEntry[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [compareId, setCompareId] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
+  const [hasLoadedWorkspace, setHasLoadedWorkspace] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations.slice(-20)));
-    } catch {
-      // quota exceeded
+    const workspace = loadWorkspace();
+    setConversations(workspace.conversations);
+    setActiveId(workspace.activeId);
+    setCompareId(workspace.compareId);
+    setSearchText(workspace.draft);
+    setHasLoadedWorkspace(true);
+
+    function handleStorage(event: StorageEvent) {
+      if (event.key !== STORAGE_KEY && event.key !== LEGACY_STORAGE_KEY) return;
+      const updated = loadWorkspace();
+      setConversations(updated.conversations);
+      setActiveId(updated.activeId);
+      setCompareId(updated.compareId);
+      setSearchText(updated.draft);
     }
-  }, [conversations]);
+
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoadedWorkspace) return;
+
+    try {
+      saveWorkspace({
+        version: 1,
+        conversations,
+        activeId,
+        compareId,
+        draft: searchText,
+      });
+      setStorageError(null);
+    } catch {
+      setStorageError("Local storage is full. Delete older analyses to continue saving.");
+    }
+  }, [activeId, compareId, conversations, hasLoadedWorkspace, searchText]);
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
@@ -791,20 +1024,26 @@ export default function ResearchPage() {
   }, []);
 
   const activeResult = conversations.find((c) => c.id === activeId)?.result ?? null;
-  const compareResult = compareId
-    ? (conversations.find((c) => c.id === compareId)?.result ?? null)
-    : null;
+  const compareResult = compareId ? (conversations.find((c) => c.id === compareId)?.result ?? null) : null;
   const isComparing = activeResult !== null && compareResult !== null;
 
   function buildHistory() {
-    return conversations.slice(-3).map((c) => ({ query: c.query, summary: c.result.summary }));
+    if (!activeId) return [];
+    const activeIndex = conversations.findIndex((entry) => entry.id === activeId);
+    if (activeIndex < 0) return [];
+
+    return conversations
+      .slice(Math.max(0, activeIndex - 2), activeIndex + 1)
+      .map((entry) => ({ query: entry.query, summary: entry.result.summary }));
   }
+
+  const historyContextCount = buildHistory().length;
 
   const mutation = useMutation({
     mutationFn: fetchResearch,
     onSuccess: (result) => {
       const entry: ConversationEntry = {
-        id: String(Date.now()),
+        id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
         query: result.query,
         timestamp: new Date(),
         result,
@@ -812,6 +1051,7 @@ export default function ResearchPage() {
       setConversations((prev) => [...prev, entry]);
       setActiveId(entry.id);
       setCompareId(null);
+      setSearchText("");
     },
   });
 
@@ -819,8 +1059,10 @@ export default function ResearchPage() {
     const q = query.trim();
     if (q.length < 10) return;
     const history = buildHistory();
-    mutation.mutate({ query: q, history: history.length > 0 ? history : undefined });
-    setSearchText("");
+    mutation.mutate({
+      query: q,
+      history: history.length > 0 ? history : undefined,
+    });
   }
 
   function handleSetActive(id: string) {
@@ -833,12 +1075,29 @@ export default function ResearchPage() {
     setCompareId((prev) => (prev === id ? null : id));
   }
 
-  function clearSession() {
-    localStorage.removeItem(STORAGE_KEY);
-    setConversations([]);
+  function startNewResearch() {
     setActiveId(null);
     setCompareId(null);
     setSearchText("");
+    mutation.reset();
+  }
+
+  function deleteConversation(id: string) {
+    const remaining = conversations.filter((entry) => entry.id !== id);
+    setConversations(remaining);
+    if (activeId === id) setActiveId(remaining.at(-1)?.id ?? null);
+    if (compareId === id) setCompareId(null);
+  }
+
+  function clearHistory() {
+    if (!window.confirm("Clear all locally saved research history? This cannot be undone.")) return;
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
+    setConversations([]);
+    setActiveId(null);
+    setCompareId(null);
+    setShowExportDialog(false);
+    mutation.reset();
   }
 
   return (
@@ -865,9 +1124,12 @@ export default function ResearchPage() {
           activeId={activeId}
           compareId={compareId}
           isPending={mutation.isPending}
+          storageError={storageError}
           onSetActive={handleSetActive}
           onToggleCompare={handleToggleCompare}
-          onClearSession={clearSession}
+          onStartNew={startNewResearch}
+          onDeleteEntry={deleteConversation}
+          onClearHistory={clearHistory}
           onSubmitQuery={submitQuery}
           onClose={() => setMobileSidebarOpen(false)}
         />
@@ -980,7 +1242,10 @@ export default function ResearchPage() {
                       isPending={mutation.isPending}
                     />
                   </div>
-                  <div className="min-w-[min(calc(100vw-2rem),400px)] w-full md:w-auto md:flex-1 md:min-w-0 shrink-0 animate-in fade-in-0 slide-in-from-right-3 duration-400" style={{ animationDelay: "80ms" }}>
+                  <div
+                    className="min-w-[min(calc(100vw-2rem),400px)] w-full md:w-auto md:flex-1 md:min-w-0 shrink-0 animate-in fade-in-0 slide-in-from-right-3 duration-400"
+                    style={{ animationDelay: "80ms" }}
+                  >
                     <ResultPanel
                       result={compareResult!}
                       label="Comparing"
@@ -991,11 +1256,7 @@ export default function ResearchPage() {
                 </div>
               ) : (
                 <div key={activeId} className="max-w-3xl mx-auto">
-                  <ResultPanel
-                    result={activeResult}
-                    onFollowUp={submitQuery}
-                    isPending={mutation.isPending}
-                  />
+                  <ResultPanel result={activeResult} onFollowUp={submitQuery} isPending={mutation.isPending} />
                 </div>
               )}
             </>
@@ -1026,19 +1287,14 @@ export default function ResearchPage() {
               disabled={mutation.isPending || searchText.trim().length < 10}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 sm:px-3 py-1.5 text-xs bg-success/20 text-success border border-success/30 rounded-lg hover:bg-success/30 disabled:opacity-40 transition-colors flex items-center gap-1.5"
             >
-              {mutation.isPending ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <Send className="w-3 h-3" />
-              )}
-              <span className="hidden sm:inline">
-                {mutation.isPending ? "Running…" : "Run"}
-              </span>
+              {mutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+              <span className="hidden sm:inline">{mutation.isPending ? "Running…" : "Run"}</span>
             </button>
           </div>
-          {conversations.length > 0 && (
+          {historyContextCount > 0 && (
             <p className="text-xs text-muted-foreground mt-1.5 sm:mt-2 max-w-3xl mx-auto">
-              Follow-ups include the last {Math.min(conversations.length, 3)} queries as context.
+              Follow-ups include {historyContextCount === 1 ? "this query" : `these ${historyContextCount} queries`} as
+              context.
             </p>
           )}
         </div>

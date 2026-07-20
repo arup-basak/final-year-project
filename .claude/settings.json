@@ -2,7 +2,15 @@
   "permissions": {
     "allow": [
       "Bash(bunx eslint *)",
-      "Bash(psql \"postgresql://myuser@localhost:5432/fyp\" -c \"\\\\dt trigger.*\")"
+      "Bash(psql \"postgresql://myuser@localhost:5432/fyp\" -c \"\\\\dt trigger.*\")",
+      "Bash(curl -s http://localhost:3003/health)",
+      "Bash(curl -s -X POST http://localhost:3003/jobs/ingest-macro)",
+      "Bash(curl -s -X POST http://localhost:3003/jobs/poll-rss-sources)",
+      "Bash(bun -e ' *)",
+      "Bash(bun run *)",
+      "Bash(python3 -c ' *)",
+      "Bash(curl -s -o /dev/null -w \"apps/api health -> %{http_code}\\\\n\" http://localhost:3002/health)",
+      "Bash(curl -s -o /dev/null -w \"apps/api root -> %{http_code}\\\\n\" http://localhost:3002/)"
     ]
   }
 }

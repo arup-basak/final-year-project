@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { GraphNode, GraphEdge } from "@/lib/mock-data";
+import type { GraphNode, GraphEdge } from "@/lib/types";
 
 export const NODE_COLORS: Record<string, { background: string; border: string; font: string }> = {
   commodity: { background: "#78350f", border: "#f59e0b", font: "#fbbf24" },

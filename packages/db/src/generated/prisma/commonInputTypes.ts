@@ -392,6 +392,23 @@ export type DecimalWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedDecimalFilter<$PrismaModel>
 }
 
+export type EnumThesisStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.ThesisStatus | Prisma.EnumThesisStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumThesisStatusFilter<$PrismaModel> | $Enums.ThesisStatus
+}
+
+export type EnumThesisStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ThesisStatus | Prisma.EnumThesisStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumThesisStatusWithAggregatesFilter<$PrismaModel> | $Enums.ThesisStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumThesisStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumThesisStatusFilter<$PrismaModel>
+}
+
 export type NestedUuidFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -752,6 +769,23 @@ export type NestedDecimalWithAggregatesFilter<$PrismaModel = never> = {
   _sum?: Prisma.NestedDecimalFilter<$PrismaModel>
   _min?: Prisma.NestedDecimalFilter<$PrismaModel>
   _max?: Prisma.NestedDecimalFilter<$PrismaModel>
+}
+
+export type NestedEnumThesisStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.ThesisStatus | Prisma.EnumThesisStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumThesisStatusFilter<$PrismaModel> | $Enums.ThesisStatus
+}
+
+export type NestedEnumThesisStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.ThesisStatus | Prisma.EnumThesisStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.ThesisStatus[] | Prisma.ListEnumThesisStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumThesisStatusWithAggregatesFilter<$PrismaModel> | $Enums.ThesisStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumThesisStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumThesisStatusFilter<$PrismaModel>
 }
 
 

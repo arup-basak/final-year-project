@@ -52,3 +52,12 @@ export const RelationDirection = {
 } as const
 
 export type RelationDirection = (typeof RelationDirection)[keyof typeof RelationDirection]
+
+
+export const ThesisStatus = {
+  intact: 'intact',
+  at_risk: 'at_risk',
+  broken: 'broken'
+} as const
+
+export type ThesisStatus = (typeof ThesisStatus)[keyof typeof ThesisStatus]

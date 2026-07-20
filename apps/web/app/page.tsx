@@ -1,3 +1,6 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
@@ -7,46 +10,78 @@ import {
   TrendingUp,
   Zap,
 } from "lucide-react";
-import { SIGNALS, PORTFOLIO, PROPAGATION, MACRO_INDICATORS } from "@/lib/mock-data";
+import type { Signal } from "@/lib/types";
+import type { MacroPayload } from "@/lib/macro";
+import type { PortfolioHolding } from "@/lib/types";
 
-const STATS = [
-  {
-    label: "Events Ingested Today",
-    value: String(SIGNALS.filter((s) => s.action === "INGEST").length),
-    delta: "+34 vs yesterday",
-    up: true,
-    icon: Activity,
-    color: "text-info",
-  },
-  {
-    label: "High-Density Signals",
-    value: String(SIGNALS.filter((s) => s.density >= 0.7).length),
-    delta: "Semantic score ≥ 0.70",
-    up: true,
-    icon: Zap,
-    color: "text-success",
-  },
-  {
-    label: "Active Theses",
-    value: String(PORTFOLIO.length),
-    delta: `${PORTFOLIO.filter((p) => p.status === "at-risk").length} at-risk · ${PORTFOLIO.filter((p) => p.status === "broken").length} broken`,
-    up: null,
-    icon: Brain,
-    color: "text-warning",
-  },
-  {
-    label: "Credibility Alerts",
-    value: String(PORTFOLIO.filter((p) => p.status === "broken").length),
-    delta: "1 new today",
-    up: false,
-    icon: Shield,
-    color: "text-destructive",
-  },
-];
+type PortfolioResponse = { connected: boolean; holdings: PortfolioHolding[] };
 
-const MACRO_SUMMARY = MACRO_INDICATORS.slice(0, 6);
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} failed`);
+  return res.json() as Promise<T>;
+}
 
 export default function Overview() {
+  const signalsQuery = useQuery({
+    queryKey: ["signals", { limit: 200 }],
+    queryFn: () => fetchJson<Signal[]>("/api/signals?limit=200"),
+  });
+  const macroQuery = useQuery({
+    queryKey: ["macro"],
+    queryFn: () => fetchJson<MacroPayload>("/api/macro"),
+  });
+  const portfolioQuery = useQuery({
+    queryKey: ["portfolio"],
+    queryFn: () => fetchJson<PortfolioResponse>("/api/portfolio"),
+  });
+
+  const signals = signalsQuery.data ?? [];
+  const macro = macroQuery.data;
+  const holdings = portfolioQuery.data?.holdings ?? [];
+  const holdingsWithThesis = holdings.filter((h) => h.status !== undefined);
+
+  const lastUpdated = [signalsQuery.dataUpdatedAt, macroQuery.dataUpdatedAt, portfolioQuery.dataUpdatedAt]
+    .filter(Boolean)
+    .sort((a, b) => b - a)[0];
+
+  const STATS = [
+    {
+      label: "Events Ingested Today",
+      value: String(signals.filter((s) => s.action === "INGEST").length),
+      delta: `${signals.length} total seen`,
+      up: true,
+      icon: Activity,
+      color: "text-info",
+    },
+    {
+      label: "High-Density Signals",
+      value: String(signals.filter((s) => s.density >= 0.7).length),
+      delta: "Semantic score ≥ 0.70",
+      up: true,
+      icon: Zap,
+      color: "text-success",
+    },
+    {
+      label: "Active Theses",
+      value: String(holdingsWithThesis.length),
+      delta: `${holdingsWithThesis.filter((p) => p.status === "at-risk").length} at-risk · ${holdingsWithThesis.filter((p) => p.status === "broken").length} broken`,
+      up: null,
+      icon: Brain,
+      color: "text-warning",
+    },
+    {
+      label: "Credibility Alerts",
+      value: String(holdingsWithThesis.filter((p) => p.status === "broken").length),
+      delta: portfolioQuery.data?.connected ? "From connected broker" : "Connect a broker to sync",
+      up: false,
+      icon: Shield,
+      color: "text-destructive",
+    },
+  ];
+
+  const macroSummary = macro?.indicators.slice(0, 6) ?? [];
+
   return (
     <div className="h-full overflow-y-auto">
       {/* Header */}
@@ -59,13 +94,14 @@ export default function Overview() {
               year: "numeric",
               month: "long",
               day: "numeric",
-            })}{" "}
-            · NSE/BSE Session Active
+            })}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-xs font-mono text-muted-foreground bg-muted/50 border border-border px-3 py-1.5 rounded-lg">
-            Last refresh: 11:34 AM
+            {lastUpdated
+              ? `Last refresh: ${new Date(lastUpdated).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+              : "Loading…"}
           </div>
         </div>
       </div>
@@ -119,7 +155,15 @@ export default function Overview() {
               </span>
             </div>
             <div className="divide-y divide-border">
-              {SIGNALS.slice(0, 6).map((signal) => (
+              {signalsQuery.isLoading && (
+                <div className="px-5 py-8 text-center text-xs text-muted-foreground">Loading signals…</div>
+              )}
+              {!signalsQuery.isLoading && signals.length === 0 && (
+                <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+                  No ingested articles yet.
+                </div>
+              )}
+              {signals.slice(0, 6).map((signal) => (
                 <div key={signal.id} className="px-5 py-3.5 flex gap-4">
                   <span className="text-xs font-mono text-muted-foreground shrink-0 mt-0.5 w-16">
                     {signal.time}
@@ -173,10 +217,18 @@ export default function Overview() {
           <div className="rounded-xl border border-border bg-card/40 backdrop-blur-md flex flex-col">
             <div className="px-5 py-4 border-b border-border">
               <h2 className="font-semibold text-foreground">Macro Snapshot</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Key indicators · As of 11:30 AM</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Key indicators</p>
             </div>
             <div className="p-5 grid grid-cols-2 gap-3 flex-1">
-              {MACRO_SUMMARY.map((m) => (
+              {macroQuery.isLoading && (
+                <div className="col-span-2 text-center text-xs text-muted-foreground py-6">Loading…</div>
+              )}
+              {!macroQuery.isLoading && macroSummary.length === 0 && (
+                <div className="col-span-2 text-center text-xs text-muted-foreground py-6">
+                  No macro data yet. Run the ingest-macro job.
+                </div>
+              )}
+              {macroSummary.map((m) => (
                 <div key={m.id} className="bg-muted/30 rounded-lg p-3 border border-border">
                   <div className="text-xs text-muted-foreground mb-1 truncate">{m.label}</div>
                   <div className="font-mono font-semibold text-sm text-foreground">{m.value}</div>
@@ -194,17 +246,17 @@ export default function Overview() {
                 </div>
               ))}
             </div>
-            <div className="px-5 pb-5">
-              <div className="rounded-lg border border-warning/30 bg-warning/5 p-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0" />
-                  <span className="text-xs font-semibold text-warning">Risk-Off Environment</span>
+            {macro?.alerts.map((alert) => (
+              <div key={alert.id} className="px-5 pb-5">
+                <div className="rounded-lg border border-warning/30 bg-warning/5 p-3">
+                  <div className="flex items-center gap-2 mb-1">
+                    <AlertTriangle className="w-3.5 h-3.5 text-warning shrink-0" />
+                    <span className="text-xs font-semibold text-warning">{alert.title}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{alert.summary}</p>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Rising crude + hawkish RBI signals risk-off. High-beta midcaps most exposed.
-                </p>
               </div>
-            </div>
+            ))}
           </div>
         </div>
 
@@ -217,13 +269,23 @@ export default function Overview() {
               <p className="text-xs text-muted-foreground mt-0.5">Portfolio thesis health</p>
             </div>
             <div className="divide-y divide-border">
-              {PORTFOLIO.map((stock) => {
+              {!portfolioQuery.isLoading && !portfolioQuery.data?.connected && (
+                <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+                  No broker connected. Connect Zerodha from the Portfolio page to see live holdings here.
+                </div>
+              )}
+              {portfolioQuery.data?.connected && holdingsWithThesis.length === 0 && (
+                <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+                  No theses added yet. Open a held ticker and add one.
+                </div>
+              )}
+              {holdingsWithThesis.map((stock) => {
                 const cfg = {
                   intact: { label: "INTACT", cls: "border-success/30 bg-success/10 text-success" },
                   "at-risk": { label: "AT RISK", cls: "border-warning/30 bg-warning/10 text-warning" },
                   broken: { label: "BROKEN", cls: "border-destructive/30 bg-destructive/10 text-destructive" },
-                }[stock.status];
-                const pnl = ((stock.cmp - stock.bought) / stock.bought) * 100;
+                }[stock.status!];
+                const pnl = ((stock.lastPrice - stock.averagePrice) / stock.averagePrice) * 100;
                 return (
                   <div key={stock.ticker} className="px-5 py-3.5">
                     <div className="flex items-start justify-between mb-1.5">
@@ -231,12 +293,12 @@ export default function Overview() {
                         <span className="font-mono font-semibold text-sm text-foreground">
                           {stock.ticker}
                         </span>
-                        <span className="text-xs text-muted-foreground ml-2">{stock.name}</span>
+                        {stock.name && (
+                          <span className="text-xs text-muted-foreground ml-2">{stock.name}</span>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`text-xs font-mono border px-2 py-0.5 rounded ${cfg.cls}`}
-                        >
+                        <span className={`text-xs font-mono border px-2 py-0.5 rounded ${cfg.cls}`}>
                           {cfg.label}
                         </span>
                         <span
@@ -273,7 +335,10 @@ export default function Overview() {
               <p className="text-xs text-muted-foreground mt-0.5">3rd-degree causal shockwaves</p>
             </div>
             <div className="p-5 flex flex-col gap-4">
-              {PROPAGATION.map((chain) => (
+              {!macroQuery.isLoading && (macro?.propagationChains.length ?? 0) === 0 && (
+                <div className="text-center text-xs text-muted-foreground py-6">No active chains.</div>
+              )}
+              {macro?.propagationChains.map((chain) => (
                 <div
                   key={chain.id}
                   className={`rounded-lg border p-4 ${
